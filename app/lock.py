@@ -81,7 +81,7 @@ LOCK_PAGE = r"""<!doctype html>
 <title>Panel solar</title>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--fg:#1d2433;--muted:#667085;--line:#d9dde5;--acc:#e8a317;--bad:#c0392b}
-@media (prefers-color-scheme:dark){:root{--bg:#11151c;--card:#1a2029;--fg:#e8ebf0;--muted:#98a2b3;--line:#2d3542;--bad:#ef6b5b}}
+@media (prefers-color-scheme:dark){:root[data-theme="dark"]{--bg:#11151c;--card:#1a2029;--fg:#e8ebf0;--muted:#98a2b3;--line:#2d3542;--bad:#ef6b5b}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);
   font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}

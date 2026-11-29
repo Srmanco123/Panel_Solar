@@ -126,7 +126,13 @@ header{background:linear-gradient(120deg,color-mix(in oklch,var(--fg),transparen
 /* 65 dos tonos */
 .ui-two{color:var(--muted)}.ui-two b{color:var(--fg)}
 @media (prefers-reduced-motion:reduce){.tab-ind,.ui-mini>span,.ui-gauge>i,.ui-toast,.spin{transition:none!important;animation:none!important}}
-</style></head>
+/* tema elegido (por defecto claro) — gana al ajuste del sistema */
+:root[data-theme="light"]{--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f8;--line:#dde3ef;--fg:#141a2b;--muted:#5b6478;--gen:#f5a623;--cons:#2b3a67;--soc:#3b82f6;--exp:#1f9d6b;--buy:#c23b4b;--price:#8a5cf6;--ok:#1f9d6b;--warn:#c7701d;--crit:#c23b4b;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e1322;--surface:#161d30;--surface2:#1e2740;--line:#2a344f;--fg:#eef1f8;--muted:#a2acc4;--gen:#f7b23e;--cons:#9db0e0;--soc:#6aa6ff;--exp:#39c38a;--buy:#e2616f;--price:#a98bff;--ok:#39c38a;--warn:#e2954a;--crit:#e2616f;color-scheme:dark}
+#ui-theme{position:absolute;top:14px;right:14px;z-index:3;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:9px;padding:6px 10px;font-size:.8rem;cursor:pointer;font-family:var(--font);font-weight:600}
+</style>
+<script>try{var _t=localStorage.getItem("panel-theme");document.documentElement.setAttribute("data-theme",_t==="dark"?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light");}</script>
+</head>
 <body><div class="wrap">
 <header>
   <h1 id="title">Panel Solar</h1>
@@ -760,6 +766,15 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
   /* 71 3D: pausa fuera de pantalla */
   document.addEventListener("visibilitychange",()=>{try{if(document.hidden){if(window.v3stop)v3stop();}
     else{const t=document.querySelector("#tabs button[aria-selected=true]");if(t&&t.dataset.tab==="viz3d"&&window.v3start)v3start();}}catch(e){}});
+  /* tema claro/oscuro (por defecto claro); recuerda la elección */
+  (function(){const cur=()=>R.getAttribute("data-theme")||"light";
+    const btn=document.createElement("button");btn.id="ui-theme";btn.type="button";
+    const hdr=document.querySelector("header");if(!hdr)return;hdr.appendChild(btn);
+    const lab=()=>btn.textContent=cur()==="dark"?"☀ Claro":"🌙 Oscuro";
+    function setTheme(t){R.setAttribute("data-theme",t);try{localStorage.setItem("panel-theme",t);}catch(e){}
+      try{Chart.defaults.color=getComputedStyle(R).getPropertyValue("--muted").trim();Chart.defaults.borderColor=getComputedStyle(R).getPropertyValue("--line").trim();}catch(e){}
+      lab();const act=document.querySelector("#tabs button[aria-selected=true]");if(act&&window.show)show(act.dataset.tab);}
+    btn.onclick=()=>setTheme(cur()==="dark"?"light":"dark");lab();})();
 })();
 </script>
 </body></html>
