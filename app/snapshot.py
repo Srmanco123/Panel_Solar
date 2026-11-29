@@ -115,7 +115,7 @@ def build():
     banner = ('<div style="background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:10px;'
               'padding:8px 12px;margin:8px 0;font:500 .78rem system-ui,sans-serif;display:flex;gap:10px;'
               'align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px">Instantánea · datos del '
-              + data["generated"] + ' <b id="snap-age" data-gen="' + gen_iso + '"></b> · se actualiza sola cada hora (06–23 h) · '
+              + data["generated"] + ' <b id="snap-age" data-gen="' + gen_iso + '"></b> · se actualiza sola cada hora durante el día · '
               'curva intradía: ' + dias + '. Los precios se cambian en la app del PC.</span>'
               + BTN.format(id="snap-reload", txt="↻ Recargar")
               + (BTN.format(id="snap-now", txt="⚡ Actualizar ahora") if dispatch else "")

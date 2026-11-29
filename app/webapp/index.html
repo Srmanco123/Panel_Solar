@@ -130,6 +130,25 @@ header{background:linear-gradient(120deg,color-mix(in oklch,var(--fg),transparen
 :root[data-theme="light"]{--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f8;--line:#dde3ef;--fg:#141a2b;--muted:#5b6478;--gen:#f5a623;--cons:#2b3a67;--soc:#3b82f6;--exp:#1f9d6b;--buy:#c23b4b;--price:#8a5cf6;--ok:#1f9d6b;--warn:#c7701d;--crit:#c23b4b;color-scheme:light}
 :root[data-theme="dark"]{--bg:#0e1322;--surface:#161d30;--surface2:#1e2740;--line:#2a344f;--fg:#eef1f8;--muted:#a2acc4;--gen:#f7b23e;--cons:#9db0e0;--soc:#6aa6ff;--exp:#39c38a;--buy:#e2616f;--price:#a98bff;--ok:#39c38a;--warn:#e2954a;--crit:#e2616f;color-scheme:dark}
 #ui-theme{position:absolute;top:14px;right:14px;z-index:3;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:9px;padding:6px 10px;font-size:.8rem;cursor:pointer;font-family:var(--font);font-weight:600}
+/* 70 rejilla: KPIs y € en 2 (móvil) / 4 (≥560px); el explorador queda auto-fit */
+#kpis,#d-econ,#m-econ,#y-econ{grid-template-columns:repeat(2,1fr)}
+@media(min-width:560px){#kpis,#d-econ,#m-econ,#y-econ{grid-template-columns:repeat(4,1fr)}}
+/* 20 cabecera que se compacta al bajar + pestañas pegajosas */
+header{position:sticky;top:0;z-index:15;transition:padding .25s var(--bounce)}
+header h1{padding-right:98px}
+header.compact{padding-top:10px;padding-bottom:10px;background:color-mix(in srgb,var(--bg) 86%,transparent)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--e1)}
+header.compact #sub{display:none}
+header.compact #hero-cv{opacity:0}
+header.compact h1{font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.compact #ui-theme{top:9px}
+#tabs{position:sticky;top:52px;z-index:14;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+@media(prefers-reduced-motion:reduce){header{transition:none}}
+/* 46 acordeón ¿cómo se calcula? */
+.ui-faq summary{cursor:pointer;font-weight:600;padding:9px 0;border-top:1px solid var(--line);list-style:none;display:flex;gap:8px;align-items:center;font-size:.9rem}
+.ui-faq summary::-webkit-details-marker{display:none}
+.ui-faq summary::before{content:"+";color:var(--muted);font-family:var(--fonth);width:12px;display:inline-block}
+.ui-faq details[open]>summary::before{content:"–"}
+.ui-faq .a{color:var(--muted);font-size:.86rem;padding:0 0 10px;line-height:1.5}
 </style>
 <script>try{var _t=localStorage.getItem("panel-theme");document.documentElement.setAttribute("data-theme",_t==="dark"?"dark":"light");}catch(e){document.documentElement.setAttribute("data-theme","light");}</script>
 </head>
@@ -775,6 +794,25 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
       try{Chart.defaults.color=getComputedStyle(R).getPropertyValue("--muted").trim();Chart.defaults.borderColor=getComputedStyle(R).getPropertyValue("--line").trim();}catch(e){}
       lab();const act=document.querySelector("#tabs button[aria-selected=true]");if(act&&window.show)show(act.dataset.tab);}
     btn.onclick=()=>setTheme(cur()==="dark"?"light":"dark");lab();})();
+  /* 20 cabecera que se compacta al bajar (centinela, sin saltos) */
+  (function(){const hdr=document.querySelector("header"),tabs=document.getElementById("tabs");if(!hdr||!tabs)return;
+    const sen=document.createElement("div");sen.style.cssText="height:1px;margin:0;padding:0";
+    const wrap=document.querySelector(".wrap")||document.body;wrap.insertBefore(sen,wrap.firstChild);
+    new IntersectionObserver(es=>{const on=!es[0].isIntersecting;hdr.classList.toggle("compact",on);
+      if(on)tabs.style.top=hdr.offsetHeight+"px";},{threshold:0}).observe(sen);})();
+  /* 46 acordeón ¿cómo se calcula? (en Modelo, sin cifras fijas) */
+  (function(){const tm=document.getElementById("t-modelo");if(!tm||tm.dataset.faq)return;tm.dataset.faq=1;
+    const card=document.createElement("div");card.className="card ui-faq";
+    card.innerHTML='<h2>¿Cómo se calcula?</h2>'+[
+      ["¿De dónde salen las cifras?","Producción real de tu inversor Deye y clima de Open-Meteo. Los precios, de tu configuración o de REE. Nada es inventado."],
+      ["¿Qué es el «estimado» del día?","Lo que el modelo esperaba producir ese día según la radiación solar. El error medio aparece en la cabecera, junto al título."],
+      ["¿Cómo se predice la producción?","Un modelo físico convierte la radiación sobre el plano de tus paneles en kWh. Entre varios modelos se elige el que menos se equivoca prediciendo el futuro, no el pasado."],
+      ["¿Qué es la autosuficiencia?","El porcentaje de tu consumo que cubres con tu propia energía, sin comprar a la red."],
+      ["¿Y el rango del 80 %?","El margen donde cae la producción 8 de cada 10 días. No es un fallo: es la variación normal del tiempo."],
+      ["¿Por qué algunos € llevan «≈»?","Porque el precio real (PVPC o excedentes) puede variar; ese importe es una estimación."],
+      ["¿Cada cuánto se actualiza?","Varias veces al día mientras hay sol. La fecha exacta de los datos está en el aviso de arriba."]
+    ].map(q=>'<details><summary>'+q[0]+'</summary><div class="a">'+q[1]+'</div></details>').join('');
+    tm.appendChild(card);})();
 })();
 </script>
 </body></html>
