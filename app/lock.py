@@ -79,6 +79,10 @@ LOCK_PAGE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Panel solar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e8a317">
+<link rel="apple-touch-icon" href="apple-touch-180.png">
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--fg:#1d2433;--muted:#667085;--line:#d9dde5;--acc:#e8a317;--bad:#c0392b}
 @media (prefers-color-scheme:dark){:root[data-theme="dark"]{--bg:#11151c;--card:#1a2029;--fg:#e8ebf0;--muted:#98a2b3;--line:#2d3542;--bad:#ef6b5b}}

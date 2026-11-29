@@ -8,6 +8,7 @@ Salida: <raíz del repo>/_site/index.html (lo publica el workflow en GitHub Page
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -62,6 +63,11 @@ def main():
         sys.exit("ERROR: el panel no salió cifrado; no se publica.")
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8") as fh:
         fh.write(html)
+    # PWA: manifest, service worker e iconos junto al index
+    pwa = os.path.join(HERE, "pwa")
+    if os.path.isdir(pwa):
+        for f in os.listdir(pwa):
+            shutil.copy2(os.path.join(pwa, f), os.path.join(SITE, f))
     print(f"Listo: panel cifrado de {len(html) // 1024} KB preparado para publicar.")
 
 
