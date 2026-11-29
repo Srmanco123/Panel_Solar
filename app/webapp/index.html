@@ -83,6 +83,49 @@ header>*{position:relative;z-index:1}
 #ex-level button+button{border-left:1px solid var(--line)}
 #ex-ctx select,#ex-ctx input{background:var(--surface2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:6px 10px;font-size:.85rem}
 #c-ex{cursor:pointer}
+</style>
+<style id="vUI01">
+/* ===== vUI_01 · UI monocroma (el color se reserva a datos) + sistema + componentes ===== */
+:root{--e1:0 4px 20px color-mix(in oklch,#000,transparent 92%);--e2:0 22px 60px color-mix(in oklch,#000,transparent 85%);--bounce:cubic-bezier(.34,1.56,.5,1)}
+/* 69 monocromo: el croma del chrome pasa a tinta; gráficas y cifras conservan su color */
+header{background:linear-gradient(120deg,color-mix(in oklch,var(--fg),transparent 95%),transparent 60%)!important}
+#hero-cv{opacity:.32}
+/* 22 cápsula de pestañas con rebote */
+.tabs button{background:transparent;border-color:transparent;color:var(--muted)}
+.tabs button[aria-selected=true]{background:transparent;color:var(--bg);border-color:transparent}
+.tab-ind{top:0;bottom:0;height:auto;border-radius:10px;background:var(--fg);z-index:0;transition:left .38s var(--bounce),width .38s var(--bounce)}
+.v3seg.on,.v3obs.on{background:var(--fg)!important;border-color:var(--fg)!important;color:var(--bg)!important}
+#ex-level button[aria-pressed=true]{background:var(--fg)!important;color:var(--bg)!important}
+/* 62 elevación en 2 niveles · 63 ritmo único · 64 hover solo ratón (ya vía @media) */
+.card{box-shadow:var(--e1)}
+@media (hover:hover) and (pointer:fine){.card:hover,.kpi:hover{box-shadow:var(--e2)}}
+/* 37 barra roja→verde */
+.ui-gauge{height:9px;border-radius:999px;margin-top:9px;position:relative;background:linear-gradient(90deg,var(--crit),var(--warn),var(--ok))}
+.ui-gauge>i{position:absolute;top:-3px;width:3px;height:15px;background:var(--fg);border-radius:2px;left:0;transform:translateX(-50%);transition:left .9s var(--bounce)}
+/* 38 anillo SOC */
+.ui-ring{margin-top:6px}.ui-ring svg{display:block}
+/* 36/39 minibarras que se llenan */
+.ui-mini{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:4px;min-width:42px}
+.ui-mini>span{display:block;height:100%;width:0;border-radius:999px;background:var(--gen);transition:width .8s var(--bounce)}
+/* 31 de dónde sale */
+.ui-src{cursor:pointer}
+.ui-pop{position:absolute;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--e2);padding:10px 12px;font-size:.78rem;color:var(--muted);max-width:250px;line-height:1.45;margin-top:4px}
+.ui-pop b{color:var(--fg)}
+/* 34 trazabilidad */
+.ui-trace{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 4px 12px;font-size:.76rem;color:var(--muted)}
+.ui-trace .box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 10px}
+.ui-trace .box b{color:var(--fg);font-family:var(--fonth)}
+/* 29 cargador (pulso) */
+.spin{animation:ui-pulse 1.1s ease-in-out infinite}
+@keyframes ui-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* 32 toasts */
+#ui-toasts{position:fixed;right:14px;bottom:14px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;padding-bottom:env(safe-area-inset-bottom,0px)}
+.ui-toast{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:10px;padding:9px 13px;font-size:.82rem;box-shadow:var(--e2);transform:translateX(12px);opacity:0;transition:all .25s var(--bounce);max-width:300px}
+.ui-toast.in{transform:none;opacity:1}
+.ui-toast.ok{border-left-color:var(--ok)}.ui-toast.warn{border-left-color:var(--warn)}.ui-toast.bad{border-left-color:var(--crit)}
+/* 65 dos tonos */
+.ui-two{color:var(--muted)}.ui-two b{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.tab-ind,.ui-mini>span,.ui-gauge>i,.ui-toast,.spin{transition:none!important;animation:none!important}}
 </style></head>
 <body><div class="wrap">
 <header>
@@ -660,6 +703,63 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
       ps.forEach(p=>{p.y-=p.v;if(p.y<-2){p.y=H+2;p.x=Math.random()*W;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});}
       requestAnimationFrame(f);};f();
   }
+})();
+</script>
+<script>
+/* ===== vUI_01 · comportamiento (UI monocroma + componentes de datos) ===== */
+(function(){
+  const R=document.documentElement;
+  const reduce=()=>matchMedia("(prefers-reduced-motion:reduce)").matches||R.hasAttribute("data-reduce");
+  const num=t=>{const m=String(t).replace(/ /g," ").replace(/\.(?=\d{3}\b)/g,"").replace(",",".").match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):null;};
+  /* 32 toasts */
+  let tl=document.getElementById("ui-toasts");if(!tl){tl=document.createElement("div");tl.id="ui-toasts";document.body.appendChild(tl);}
+  window.uiToast=function(msg,kind){try{const t=document.createElement("div");t.className="ui-toast "+(kind||"");t.textContent=msg;tl.appendChild(t);
+    requestAnimationFrame(()=>t.classList.add("in"));setTimeout(()=>{t.classList.remove("in");setTimeout(()=>t.remove(),320);},3400);}catch(e){}};
+  const stx=document.getElementById("pr-status");
+  if(stx){new MutationObserver(()=>{const s=stx.textContent||"";if(s.indexOf("✓")===0)uiToast("Precios guardados. € recalculados.","ok");else if(s.indexOf("✕")===0)uiToast(s.replace("✕ ",""),"bad");}).observe(stx,{childList:true,characterData:true,subtree:true});}
+  /* 38 anillo SOC + 37 barra autosuficiencia */
+  function decorateKPIs(){const kpis=document.getElementById("kpis");if(!kpis)return;
+    [...kpis.children].forEach(card=>{if(card.dataset.ui)return;const k=card.querySelector(".k"),v=card.querySelector(".v");if(!k||!v)return;
+      const label=k.textContent.toLowerCase(),val=num(v.textContent);if(val==null)return;
+      if(label.indexOf("autosufic")>=0){card.dataset.ui=1;const g=document.createElement("div");g.className="ui-gauge";const i=document.createElement("i");g.appendChild(i);card.appendChild(g);
+        requestAnimationFrame(()=>i.style.left=Math.max(0,Math.min(100,val))+"%");}
+      else if(label.indexOf("batería")>=0||label.indexOf("bateria")>=0){card.dataset.ui=1;const p=Math.max(0,Math.min(100,val)),circ=2*Math.PI*16;
+        const ring=document.createElement("div");ring.className="ui-ring";
+        ring.innerHTML='<svg width="44" height="44" viewBox="0 0 46 46"><circle cx="23" cy="23" r="16" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="23" cy="23" r="16" fill="none" stroke="var(--soc)" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+circ+'" stroke-dashoffset="'+circ+'" transform="rotate(-90 23 23)"/></svg>';
+        card.appendChild(ring);const c2=ring.querySelectorAll("circle")[1];
+        requestAnimationFrame(()=>{c2.style.transition=reduce()?"none":"stroke-dashoffset .9s var(--bounce)";c2.style.strokeDashoffset=circ*(1-p/100);});}
+    });}
+  const kc=document.getElementById("kpis");if(kc){new MutationObserver(decorateKPIs).observe(kc,{childList:true});if(kc.children.length)decorateKPIs();}
+  /* 36/39 minibarras en la tabla de predicción (columna Gen.) */
+  const ptb=document.querySelector("#pred-tbl tbody");
+  if(ptb){new MutationObserver(()=>{const rows=[...ptb.querySelectorAll("tr")];if(!rows.length)return;
+    const gens=rows.map(r=>num((r.children[2]||{}).textContent));const mx=Math.max(1,...gens.filter(x=>x!=null));
+    rows.forEach((r,i)=>{const cell=r.children[2];if(!cell||cell.dataset.ui||gens[i]==null)return;cell.dataset.ui=1;
+      const m=document.createElement("div");m.className="ui-mini";const s=document.createElement("span");m.appendChild(s);cell.appendChild(m);
+      requestAnimationFrame(()=>s.style.width=Math.round(100*gens[i]/mx)+"%");});}).observe(ptb,{childList:true});}
+  /* 31 de dónde sale (día) */
+  const de=document.getElementById("d-econ");
+  function pop(card,html){if(!card||card.dataset.ui)return;card.dataset.ui=1;card.classList.add("ui-src");card.style.position="relative";card.title="Ver de dónde sale";
+    card.addEventListener("click",function(e){const ex=card.querySelector(".ui-pop");document.querySelectorAll(".ui-pop").forEach(x=>x.remove());if(ex)return;
+      const p=document.createElement("div");p.className="ui-pop";p.innerHTML=html;card.appendChild(p);e.stopPropagation();
+      setTimeout(()=>document.addEventListener("click",function h(ev){if(!card.contains(ev.target)){p.remove();}document.removeEventListener("click",h);}),0);});}
+  if(de){new MutationObserver(()=>{const cards=[...de.children];if(cards.length<4)return;const by={};
+    cards.forEach(c=>{const kk=(c.querySelector(".k")||{}).textContent||"";by[kk.replace(/\s*\(aprox\.\)/,"").trim()]=c;});
+    const net=by["Balance neto"],ing=by["Ingreso excedentes"],cost=by["Coste compra"],aho=by["Ahorro vs sin solar"];
+    if(net&&ing&&cost){const vi=((ing.querySelector(".v")||{}).textContent||"").trim(),vc=((cost.querySelector(".v")||{}).textContent||"").trim().replace("-","");
+      pop(net,"<b>Balance neto</b> = ingreso por excedentes − coste de compra<br>= "+vi+" − "+vc);}
+    if(aho)pop(aho,"<b>Ahorro vs sin solar</b> = lo que pagarías comprando todo tu consumo − lo que pagas ahora + lo que te ingresan los excedentes.");
+  }).observe(de,{childList:true});}
+  /* 34 trazabilidad + 65 dos tonos (modelo) */
+  const tm=document.getElementById("t-modelo");
+  if(tm&&!tm.dataset.ui){tm.dataset.ui=1;const tr=document.createElement("div");tr.className="ui-trace";
+    tr.innerHTML='<span class="box"><b>Deye</b> producción real</span><span>→</span><span class="box"><b>Modelo físico</b> radiación → kWh</span><span>→</span><span class="box"><b>Estimación</b> del día</span>';
+    tm.insertBefore(tr,tm.firstChild);}
+  document.querySelectorAll("#t-modelo .muted").forEach(el=>{if(el.dataset.ui)return;el.dataset.ui=1;const t=el.innerHTML,i=t.indexOf(". ");
+    if(i>0&&i<130&&t.slice(0,i).indexOf("<")<0){el.classList.add("ui-two");el.innerHTML="<b>"+t.slice(0,i+1)+"</b>"+t.slice(i+1);}});
+  /* 71 3D: pausa fuera de pantalla */
+  document.addEventListener("visibilitychange",()=>{try{if(document.hidden){if(window.v3stop)v3stop();}
+    else{const t=document.querySelector("#tabs button[aria-selected=true]");if(t&&t.dataset.tab==="viz3d"&&window.v3start)v3start();}}catch(e){}});
 })();
 </script>
 </body></html>

@@ -97,7 +97,21 @@ button{width:100%;margin-top:18px;padding:12px;border:0;border-radius:8px;backgr
   font-weight:600;font-size:1rem;cursor:pointer}
 button:disabled{opacity:.6;cursor:wait}
 .err{color:var(--bad);font-size:.875rem;min-height:1.3em;margin-top:10px}
+#mot{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5}
+form{position:relative;z-index:2;animation:cardin .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes cardin{from{opacity:0;transform:translateY(10px) scale(.98);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}
+#telon{position:fixed;inset:0;z-index:5;pointer-events:none}
+#telon .tl{position:absolute;top:0;bottom:0;width:51%;background:var(--card);transition:transform .7s cubic-bezier(.8,0,.2,1)}
+#telon .tl.l{left:0;border-right:1px solid var(--line)}
+#telon .tl.r{right:0}
+#telon.open .tl.l{transform:translateX(-100%)}
+#telon.open .tl.r{transform:translateX(100%)}
+#telon .brand{position:absolute;inset:0;display:grid;place-items:center;font:700 1.7rem/1 system-ui,sans-serif;color:var(--acc);transition:opacity .4s}
+#telon.open .brand{opacity:0}
+@media (prefers-reduced-motion:reduce){#telon{display:none}form{animation:none}}
 </style></head><body>
+<canvas id="mot"></canvas>
+<div id="telon"><div class="tl l"></div><div class="tl r"></div><div class="brand">☀ Panel</div></div>
 <form id="f" autocomplete="on">
   <h1>☀ Panel solar</h1>
   <p>Acceso privado</p>
@@ -143,4 +157,18 @@ document.getElementById("f").addEventListener("submit",async ev=>{
   ls.set(JSON.stringify({s:P.s,k:btoa(String.fromCharCode(...k))}),document.getElementById("r").checked);
   show(html);
 });
+/* 11 telón + 50 motas (acceso) */
+(function(){var red=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var t=document.getElementById("telon");
+  if(t&&!red){requestAnimationFrame(function(){setTimeout(function(){t.classList.add("open");},140);});setTimeout(function(){t.style.display="none";},1050);}
+  else if(t){t.style.display="none";}
+  var cv=document.getElementById("mot");
+  if(cv&&!red){var ctx=cv.getContext("2d"),W,H,ps;
+    function sz(){W=cv.width=innerWidth;H=cv.height=innerHeight;ps=Array.from({length:Math.min(60,W/26|0)},function(){return{x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.4,v:Math.random()*.3+.05};});}
+    sz();addEventListener("resize",sz);
+    var col=(getComputedStyle(document.documentElement).getPropertyValue("--acc")||"#e8a317").trim();
+    (function f(){ctx.clearRect(0,0,W,H);ctx.fillStyle=col;ctx.globalAlpha=.3;
+      ps.forEach(function(p){p.y-=p.v;if(p.y<-2){p.y=H+2;p.x=Math.random()*W;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});
+      requestAnimationFrame(f);})();}
+})();
 </script></body></html>"""
