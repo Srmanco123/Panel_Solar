@@ -337,9 +337,9 @@ async function liveApi(p,q){
   return j;}
 async function snapApi(p,q){q=q||{};
   if(p==='/api/overview')return SNAP.overview;
-  if(p==='/api/year')return String(q.y||SNAP.yearNum)===String(SNAP.yearNum)?SNAP.year:{y:q.y,rows:[],economics:null};
+  if(p==='/api/year'){const y=String(q.y||SNAP.yearNum);return (SNAP.years&&SNAP.years[y])||(y===String(SNAP.yearNum)?SNAP.year:{y:q.y,rows:[],economics:null});}
   if(p==='/api/month')return SNAP.months[q.ym]||{ym:q.ym,rows:[],economics:null};
-  if(p==='/api/day')return SNAP.days[q.date]||{date:q.date,series:[],totals:{},est:null,price_curve:[],economics:null,missing:true};
+  if(p==='/api/day')return SNAP.days[q.date]||await curvaDia(q.date)||{date:q.date,series:[],totals:{},est:null,price_curve:[],economics:null,missing:true};
   if(p==='/api/forecast')return SNAP.forecast;
   if(p==='/api/model')return SNAP.model;
   if(p==='/api/prices')return SNAP.prices;
@@ -347,6 +347,20 @@ async function snapApi(p,q){q=q||{};
   if(p==='/api/picos')return SNAP.picos||{dias:{},hoy:isoD(TODAY)};
   return {rows:[]};}
 const api=SNAP?snapApi:liveApi;
+// Curvas de días antiguos: archivos mensuales cifrados (c/AAAA-MM.json) que se abren con la clave de esta sesión
+const CURV={};
+async function curvaDia(d){const m=String(d||'').slice(0,7);
+  if(!SNAP||!SNAP.curvas||!(SNAP.curvas.meses||[]).includes(m))return null;
+  if(!CURV[m])CURV[m]=(async()=>{const o=ajClaveObj();if(!o)throw new Error('vuelve a entrar con tu contraseña para ver los días antiguos');
+    const r=await fetch((o.id?'c/'+o.id+'/':'c/')+m+'.json?v='+encodeURIComponent(SNAP.generated));if(!r.ok)throw new Error('no se encontró el mes '+m);
+    const P=await r.json(),b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',b(o.k),'AES-GCM',false,['decrypt']);
+    const gz=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(P.i)},key,b(P.c));
+    return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text());})();
+  try{return (await CURV[m])[d]||null;}catch(e){delete CURV[m];throw e;}}
+function aniosDisponibles(){const yr=TODAY.getFullYear();
+  if(SNAP&&SNAP.years)return Object.keys(SNAP.years).map(Number).sort((a,b)=>b-a);
+  return [0,1,2,3].map(i=>yr-i);}
 let lastRun=null;
 function showErr(e){$('#err-msg').textContent='No se pudo cargar: '+(e&&e.message||e);$('#err').classList.remove('hide');}
 function run(fn){lastRun=fn;$('#err').classList.add('hide');return Promise.resolve().then(fn).catch(e=>{console.error(e);showErr(e);});}
@@ -395,7 +409,7 @@ async function loadDia(){
       y1:{position:'right',min:0,max:100,title:{display:true,text:'SOC %'},grid:{display:false}},
       y2:{display:false,min:0}},plugins:{legend:{position:'bottom'}}}});
   econCards('#d-econ',d.economics,false);
-  $('#d-est').textContent=d.missing?'sin datos intradía de este día en la instantánea':d.est!=null?('estimado '+d.est+' · real '+(d.totals.gen||0)+' kWh'):'';
+  $('#d-est').textContent=d.missing?'sin curva de este día (los días antiguos se van cargando en cada actualización)':d.est!=null?('estimado '+d.est+' · real '+(d.totals.gen||0)+' kWh'):'';
   $('#d-we').textContent=d.weekend?'fin de semana (todo valle)':''; $('#d-we').className=d.weekend?'chip':'chip hide';
 }
 
@@ -528,9 +542,10 @@ function ajLeer(){
     excedente:{modo:$('#pe-modo').value,fijo:+$('#pe-fijo').value,tramos:readTramos($('#pe-tramos'))}};
   return out;}
 // clave AES con la que esta persona abrió el panel (la guarda la página de acceso en esta pestaña o en «Recordar»)
-function ajClave(){const dir=location.pathname.replace(/[^/]*$/,'');
-  for(const k of ['panelsolar.k:'+dir,'panelsolar.k'])for(const w of ['sessionStorage','localStorage']){try{const v=window[w].getItem(k);if(v){const o=JSON.parse(v);if(o&&o.k)return o.k;}}catch(e){}}
+function ajClaveObj(){const dir=location.pathname.replace(/[^/]*$/,'');
+  for(const k of ['panelsolar.k:'+dir,'panelsolar.k'])for(const w of ['sessionStorage','localStorage']){try{const v=window[w].getItem(k);if(v){const o=JSON.parse(v);if(o&&o.k)return o;}}catch(e){}}
   return null;}
+function ajClave(){const o=ajClaveObj();return o?o.k:null;}
 async function ajCifrar(obj){const k=ajClave();if(!k)throw new Error('vuelve a entrar con tu contraseña para poder guardar');
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -723,7 +738,7 @@ function exCrumb(){var c=$('#ex-crumb');
   if(EX.level==='dia')s+=' ▸ <b>'+(+EX.date.slice(8,10))+'</b>';
   c.innerHTML=s;c.querySelectorAll('a[data-go]').forEach(a=>a.onclick=function(){EX.level=a.dataset.go;exLoad();});}
 function exCtx(){var c=$('#ex-ctx');
-  if(EX.level==='anio'){var yr=new Date().getFullYear(),o='';for(var i=0;i<4;i++)o+='<option>'+(yr-i)+'</option>';
+  if(EX.level==='anio'){var o='';aniosDisponibles().forEach(function(y){o+='<option>'+y+'</option>';});
     c.innerHTML='<select id="ex-y">'+o+'</select>';$('#ex-y').value=EX.year;$('#ex-y').onchange=function(){EX.year=+this.value;exLoad();};}
   else if(EX.level==='mes'){c.innerHTML='<input type="month" id="ex-m">';$('#ex-m').value=EX.ym;$('#ex-m').onchange=function(){EX.ym=this.value;EX.year=+this.value.slice(0,4);exLoad();};}
   else{c.innerHTML='<input type="date" id="ex-d"><span class="seg" id="ex-res" title="Resolución de la curva"><button type="button" data-r="0">5 min</button><button type="button" data-r="0.25">15 min</button><button type="button" data-r="1">1 h</button></span>';
@@ -773,7 +788,7 @@ async function exLoad(){exSeg();exCrumb();exCtx();$('#ex-stats').innerHTML='<div
   var d;try{if(EX.level==='anio')d=await api('/api/year',{y:EX.year});else if(EX.level==='mes')d=await api('/api/month',{ym:EX.ym});else d=await api('/api/day',{date:EX.date});}
   catch(e){$('#ex-stats').innerHTML='';showErr(e);lastRun=exLoad;return;}
   $('#err').classList.add('hide');
-  EX.data=d;$('#ex-note').textContent=d.note||(d.missing?'Este día no está en la instantánea (solo los últimos 14 días llevan curva intradía).':'');exChips();exChart();exStats();}
+  EX.data=d;$('#ex-note').textContent=d.note||(d.missing?'Este día aún no tiene curva: los días antiguos se van cargando en cada actualización.':'');exChips();exChart();exStats();}
 function loadAnalisis(){loadPicos().catch(e=>{$('#pk-verdict').textContent='No se pudieron cargar los picos: '+(e.message||e);});return exLoad();}
 // ---- PICOS Y POTENCIA (resumen diario: máx. por hora de compra y consumo, máx. del día de producción y vertido) ----
 const PK={n:30,data:null};
@@ -852,8 +867,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
   // por defecto el día más reciente con datos: hoy (en curso) en vivo; el último horneado en la instantánea
   $('#d-date').value=SNAP?((SNAP.dayList||[]).slice(-1)[0]||isoD(YEST)):isoD(TODAY);
   $('#m-ym').value=isoD(TODAY).slice(0,7);
-  const yr=TODAY.getFullYear(); let o='';
-  for(let i=0;i<4;i++)o+=`<option>${yr-i}</option>`; $('#y-sel').innerHTML=o;
+  $('#y-sel').innerHTML=aniosDisponibles().map(y=>`<option>${y}</option>`).join('');
   // la cabecera y la pestaña cargan en paralelo; si la cabecera falla, el resto sigue
   loadOverview().catch(e=>{$('#sub').textContent='No se pudo cargar el resumen: '+(e.message||e);});
   show('analisis');

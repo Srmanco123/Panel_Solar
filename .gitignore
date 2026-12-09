@@ -11,3 +11,4 @@ _site/
 app/picos.json
 app/picos.json.tmp
 .estado/
+app/curvas/

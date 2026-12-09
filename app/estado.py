@@ -108,3 +108,54 @@ def descargar(url):
         return None, e.code == 404
     except Exception:
         return None, False
+
+
+# ---- curvas de cada 5 min, por meses (c/AAAA-MM.json cifrados) ----
+def curvas_preparar(idx, leer, key, carpeta):
+    """Deja en `carpeta` los meses aún incompletos ya descifrados (para que snapshot.py los complete)
+    y devuelve {mes: texto_cifrado} de los meses completos, que se vuelven a publicar tal cual.
+    leer(mes) -> lista de copias cifradas de ese mes (caché, web publicada)."""
+    import os
+    os.makedirs(carpeta, exist_ok=True)
+    guardar, out = {}, {}
+    for m, info in (idx or {}).items():
+        txt = mas_reciente(leer(m))
+        if not txt:
+            continue                      # no está en ningún sitio: se vuelve a descargar de Deye
+        if info.get("full"):
+            guardar[m], out[m] = txt, info
+            continue
+        obj = abrir(txt, key)
+        if obj is None:
+            continue
+        with open(os.path.join(carpeta, m + ".json"), "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+        out[m] = {"n": len(obj), "full": False}
+    with open(os.path.join(carpeta, "_index.json"), "w", encoding="utf-8") as fh:
+        json.dump(out, fh)
+    return guardar
+
+
+def curvas_publicar(carpeta, guardar, key, destinos):
+    """Cifra los meses que se han tocado, copia los completos y devuelve el índice {mes: {n, full}}."""
+    import os
+    try:
+        with open(os.path.join(carpeta, "_index.json"), encoding="utf-8") as fh:
+            idx = json.load(fh)
+    except (OSError, ValueError):
+        idx = {}
+    for m in list(idx):
+        if m in guardar:
+            txt = guardar[m]
+        else:
+            try:
+                with open(os.path.join(carpeta, m + ".json"), encoding="utf-8") as fh:
+                    txt = sellar(json.load(fh), key)
+            except (OSError, ValueError):
+                idx.pop(m)
+                continue
+        for dest in destinos:
+            os.makedirs(dest, exist_ok=True)
+            with open(os.path.join(dest, m + ".json"), "w", encoding="utf-8") as fh:
+                fh.write(txt)
+    return idx

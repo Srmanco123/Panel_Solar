@@ -64,6 +64,68 @@ if(b)b.onclick=async function(){
 };})();</script>"""
 
 
+CURVAS = os.path.join(HERE, "curvas")
+
+
+def curvas_actualizar(months, today, max_nuevos):
+    """Curvas de cada 5 min de TODOS los días con datos, guardadas por meses en curvas/AAAA-MM.json.
+    La nube las cifra y publica aparte (c/AAAA-MM.json) y la web solo abre el mes que se consulta.
+    En cada ejecución se añaden hasta max_nuevos días que falten (los más recientes primero)."""
+    os.makedirs(CURVAS, exist_ok=True)
+    ip = os.path.join(CURVAS, "_index.json")
+    try:
+        with open(ip, encoding="utf-8") as fh:
+            idx = json.load(fh)
+    except (OSError, ValueError):
+        idx = {}
+    # primer día con datos: el más antiguo con producción o consumo en los meses
+    primero = None
+    for ym, m in months.items():
+        for r in (m.get("rows") or []):
+            if (r.get("gen") or 0) > 0 or (r.get("cons") or 0) > 0:
+                d = f"{ym}-{int(r['label']):02d}"
+                primero = d if primero is None or d < primero else primero
+    ayer = (today - dt.timedelta(days=1)).isoformat()
+    if not primero or primero > ayer:
+        return {"meses": sorted(k for k, v in idx.items() if v.get("n"))}
+    mes_actual = today.isoformat()[:7]
+    nuevos = 0
+    cur = dt.date.fromisoformat(ayer)
+    lo = dt.date.fromisoformat(primero)
+    porm = {}
+    while cur >= lo:
+        porm.setdefault(cur.isoformat()[:7], []).append(cur.isoformat())
+        cur -= dt.timedelta(days=1)
+    for ym in sorted(porm, reverse=True):
+        info = idx.get(ym) or {}
+        if info.get("full"):
+            continue
+        fp = os.path.join(CURVAS, ym + ".json")
+        try:
+            with open(fp, encoding="utf-8") as fh:
+                mes = json.load(fh)
+        except (OSError, ValueError):
+            mes = {}
+        cambio = False
+        for d in porm[ym]:
+            if d in mes or nuevos >= max_nuevos:
+                continue
+            dd = jget(f"/api/day?date={d}")
+            nuevos += 1
+            if dd is None:
+                continue                      # Deye no respondió: se reintenta en la próxima
+            mes[d] = dd if dd.get("series") else {"date": d, "series": [], "totals": {}, "price_curve": [], "missing": True}
+            cambio = True
+        if cambio:
+            with open(fp, "w", encoding="utf-8") as fh:
+                json.dump(mes, fh, ensure_ascii=False, separators=(",", ":"))
+        idx[ym] = {"n": len(mes), "full": ym < mes_actual and all(d in mes for d in porm[ym])}
+    with open(ip, "w", encoding="utf-8") as fh:
+        json.dump(idx, fh)
+    print(f"curvas: {nuevos} día(s) nuevos; meses {sorted(idx)}")
+    return {"meses": sorted(k for k, v in idx.items() if v.get("n"))}
+
+
 def build():
     today = dt.date.today()
     year = today.year
@@ -76,32 +138,45 @@ def build():
         if st.get(k) is not None:
             st[k] = round(float(st[k]), 1)
     yr = jget(f"/api/year?y={year}", required=True)
+    # todos los años con datos en Deye (hacia atrás hasta el primero vacío)
+    years = {year: yr}
+    for y in range(year - 1, year - 11, -1):
+        r = jget(f"/api/year?y={y}")
+        if not r or not any((x.get("gen") or 0) > 0 or (x.get("cons") or 0) > 0 for x in (r.get("rows") or [])):
+            break
+        years[y] = r
     months = {}
-    for row in (yr.get("rows") or []):
-        ym = f"{year}-{int(row['label']):02d}"
-        m = jget(f"/api/month?ym={ym}")
-        if m:
-            months[ym] = m
+    for y, r in years.items():
+        for row in (r.get("rows") or []):
+            if not ((row.get("gen") or 0) > 0 or (row.get("cons") or 0) > 0):
+                continue
+            ym = f"{y}-{int(row['label']):02d}"
+            m = jget(f"/api/month?ym={ym}")
+            if m:
+                months[ym] = m
     days = {}
     for i in range(0, 15):          # hoy (en curso) + últimos 14 días con curva intradía
         d = (today - dt.timedelta(days=i)).isoformat()
         dd = jget(f"/api/day?date={d}")
         if dd and dd.get("series"):
             days[d] = dd
+    curvas = curvas_actualizar(months, today, int(os.environ.get("CURVAS_MAX", "90")))
     model = jget("/api/model")
     if model:
         model.pop("lat", None)
     data = {
         "overview": overview,
         "year": yr, "yearNum": year,
+        "years": years,
         "months": months,
         "days": days,
+        "curvas": curvas,
         "forecast": jget("/api/forecast?days=7"),
         "model": model,
         "prices": jget("/api/prices"),
         "ajustes": jget("/api/ajustes"),
-        # picos de potencia: completa hasta 25 días que falten por ejecución (sin gastar mucha cuota de Deye)
-        "picos": jget("/api/picos?max=25"),
+        # picos de potencia: los días que falten, al mismo ritmo que las curvas (Deye ya está en caché)
+        "picos": jget(f"/api/picos?max={int(os.environ.get('CURVAS_MAX', '90'))}"),
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "dayList": sorted(days.keys()),
     }

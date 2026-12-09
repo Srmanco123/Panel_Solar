@@ -77,6 +77,16 @@ def main():
     w("config.json", json.dumps(cfg, ensure_ascii=False))
     w("picos.json", json.dumps(st.get("picos") or {"v": 1, "dias": {}}))
 
+    # curvas de cada 5 min por meses: los completos se publican tal cual; el resto se completa
+    def leer_mes(m):
+        try:
+            with open(os.path.join(CACHE, "c", m + ".json"), encoding="utf-8") as fh:
+                return [fh.read()]
+        except OSError:
+            return [estado.descargar(base + "c/" + m + ".json")[0]] if base else []
+    shutil.rmtree(os.path.join(HERE, "curvas"), ignore_errors=True)
+    meses_completos = estado.curvas_preparar(st.get("curvas"), leer_mes, key, os.path.join(HERE, "curvas"))
+
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     env.pop("DEYE_EMAIL", None); env.pop("DEYE_PASSWORD", None)
     pasos = [("Histórico Deye + clima", ["cli.py", "fetch-history", "--days", "400"]),
@@ -100,6 +110,9 @@ def main():
             st["picos"] = json.load(fh)
     except (OSError, ValueError):
         pass
+    st["curvas"] = estado.curvas_publicar(os.path.join(HERE, "curvas"), meses_completos, key,
+                                          [os.path.join(SITE, "c"), os.path.join(CACHE, "c")])
+    shutil.rmtree(os.path.join(HERE, "curvas"), ignore_errors=True)
     sellado = estado.sellar(st, key)
     for s in secretos:
         if s in sellado:
