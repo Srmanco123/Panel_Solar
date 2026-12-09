@@ -92,6 +92,8 @@ def curvas_actualizar(months, today, max_nuevos):
     mes_actual = today.isoformat()[:7]
     nuevos = fallos = 0
     motivo = ultimo_fallo = ""
+    seguidos = 0
+    parar = False
     cur = dt.date.fromisoformat(ayer)
     lo = dt.date.fromisoformat(primero)
     porm = {}
@@ -110,7 +112,7 @@ def curvas_actualizar(months, today, max_nuevos):
             mes = {}
         cambio = False
         for d in porm[ym]:
-            if d in mes or nuevos >= max_nuevos:
+            if d in mes or nuevos >= max_nuevos or parar:
                 continue
             if nuevos:
                 time.sleep(0.3)               # sin prisas: Deye corta si se le piden muchos días seguidos
@@ -130,7 +132,11 @@ def curvas_actualizar(months, today, max_nuevos):
                     txt = _re.sub(r"https?://\S+", "<url>", txt)
                     motivo = f"{d}: " + _re.sub(r"-?\d{1,3}\.\d{3,}", "<num>", txt)[:150]
                 ultimo_fallo = d
+                seguidos += 1
+                if seguidos >= 4:             # Deye nos frena: lo que falte se carga en la próxima pasada
+                    parar = True
                 continue                      # Deye no respondió: se reintenta en la próxima
+            seguidos = 0
             mes[d] = dd if dd.get("series") else {"date": d, "series": [], "totals": {}, "price_curve": [], "missing": True}
             cambio = True
         if cambio:

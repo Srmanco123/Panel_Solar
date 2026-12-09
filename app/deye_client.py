@@ -104,7 +104,7 @@ class DeyeClient:
     # ---------- utilidades de red ----------
     def _post(self, path: str, body: dict):
         url = f"{self.base}{path}"
-        espera = 2
+        espera = 5
         for intento in range(4):
             try:
                 r = self.session.post(url, json=body, headers=self._auth_header(), timeout=60)
@@ -118,7 +118,7 @@ class DeyeClient:
                 # demasiadas peticiones seguidas, fallo del servidor o de red: esperar y reintentar
                 txt = str(e).lower()
                 pasajero = (isinstance(e, requests.RequestException) or "http 429" in txt or "http 5" in txt
-                            or "frequen" in txt or "limit" in txt or "busy" in txt or "timeout" in txt)
+                            or "frequen" in txt or "limit" in txt or "too many" in txt or "1001001" in txt or "busy" in txt or "timeout" in txt)
                 if not pasajero or intento == 3:
                     raise
                 time.sleep(espera)
