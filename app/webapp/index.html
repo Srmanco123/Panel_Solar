@@ -81,6 +81,8 @@ header>*{position:relative;z-index:1}
 :root[data-reduce] .mej-in,:root[data-reduce] .mej-flash{animation:none!important}
 .v3seg,.v3obs{font-size:.8rem;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}
 .v3seg.on,.v3obs.on{background:var(--gen);border-color:var(--gen);color:#20160a}
+.pkheat{border-collapse:collapse;font-size:.68rem}.pkheat td,.pkheat th{padding:3px 0;text-align:center;min-width:22px;border:1px solid var(--surface)}.pkheat th{color:var(--muted);font-weight:500}#pk-per button,#ex-level button{font-family:var(--font)}#pk-per button{border:0;background:var(--surface);color:var(--fg);padding:6px 12px;cursor:pointer;font-size:.8rem}#pk-per button.on{background:var(--fg);color:var(--bg)}
+.ajgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px}.ajgrid label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted)}.ajgrid input{background:var(--surface2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:7px 9px;font-family:var(--font);font-size:.9rem}
 #t-precios .tramo input,#t-precios select{background:var(--surface2);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:6px 9px;font-family:var(--font);font-size:.85rem}
 #ex-level button{border:0;background:var(--surface);color:var(--muted);font-family:var(--font);font-weight:600;font-size:.85rem;padding:7px 15px;cursor:pointer}
 #ex-level button[aria-pressed=true]{background:var(--gen);color:#20160a}
@@ -172,7 +174,7 @@ header.compact #ui-theme{top:9px}
   <button data-tab="pred" aria-selected="false">Predicción</button>
   <button data-tab="modelo" aria-selected="false">Modelo</button>
   <button data-tab="viz3d" aria-selected="false">Paneles 3D</button>
-  <button data-tab="precios" aria-selected="false">Precios</button>
+  <button data-tab="precios" aria-selected="false">Ajustes</button>
 </div>
 
 <div id="err" class="errbox hide" role="alert"><span id="err-msg"></span><button type="button" id="err-retry">Reintentar</button></div>
@@ -253,6 +255,18 @@ header.compact #ui-theme{top:9px}
     <div class="cbox" style="height:360px"><canvas id="c-ex"></canvas></div>
   </div>
   <div class="kpis" id="ex-stats"></div>
+  <div class="card" id="pk-card"><h2>Picos y potencia contratada <span class="chip" id="pk-cov"></span></h2>
+    <div class="ctrl"><div id="pk-per" style="display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden">
+      <button type="button" data-n="7">7 días</button><button type="button" data-n="30">30 días</button><button type="button" data-n="90">90 días</button><button type="button" data-n="365">1 año</button></div></div>
+    <div class="kpis" id="pk-kpis" style="margin-top:10px"></div>
+    <div id="pk-verdict" class="note" style="margin:10px 0"></div>
+    <table id="pk-tbl"><thead><tr><th>Periodo</th><th>Contratada</th><th>Pico compra red</th><th>Recomendada</th><th>Pico consumo casa</th><th>Horas &gt;80 %</th><th>Horas &gt;100 %</th></tr></thead><tbody></tbody></table>
+    <div class="muted" style="font-size:.78rem;margin-top:6px">Recomendada = pico de compra a la red + 15 % de margen (Deye da medias de 5 min y un arranque corto puede ser mayor). P1 = lunes a viernes de 8 a 24 h · P2 = de 0 a 8 h y fines de semana. Los festivos cuentan como laborables. Horas &gt;80 % / &gt;100 % = horas en que la compra a la red pasó de ese porcentaje de lo contratado.</div>
+    <h2 style="margin-top:16px">¿A qué horas consumes más? <span class="chip">media del pico de cada hora, kW</span></h2>
+    <div style="overflow-x:auto"><table id="pk-heat" class="pkheat"></table></div>
+    <h2 style="margin-top:16px">Días con más pico de compra</h2>
+    <table id="pk-top"><thead><tr><th>Día</th><th>Pico compra</th><th>Hora</th><th>Pico consumo</th><th>Hora</th></tr></thead><tbody></tbody></table>
+  </div>
 </section>
 
 <!-- PANELES 3D -->
@@ -283,7 +297,27 @@ header.compact #ui-theme{top:9px}
     <div class="ctrl hide" id="pe-fijo-box"><label>€/kWh</label><input type="number" step="0.001" id="pe-fijo" style="width:110px"></div>
     <div id="pe-tramos"></div>
   </div>
-  <div class="ctrl"><button id="pr-save" style="font-family:var(--font);font-weight:600;border:1px solid var(--fg);background:var(--fg);color:var(--bg);border-radius:9px;padding:9px 18px;cursor:pointer">Guardar precios</button>
+  <div class="card"><h2>Contrato de potencia <span class="chip">2.0TD: P1 punta+llano · P2 valle</span></h2>
+    <div class="ajgrid">
+      <label>Potencia P1 (kW)<input type="number" step="0.1" min="0.5" max="50" id="aj-p1_kw"></label>
+      <label>Potencia P2 (kW)<input type="number" step="0.1" min="0.5" max="50" id="aj-p2_kw"></label>
+      <label>Precio P1 (€/kW·día)<input type="number" step="0.0001" min="0" max="1" id="aj-p1_eur_kw_dia"></label>
+      <label>Precio P2 (€/kW·día)<input type="number" step="0.0001" min="0" max="1" id="aj-p2_eur_kw_dia"></label>
+    </div>
+    <div class="muted" style="font-size:.78rem;margin-top:6px">Lo pone tu factura en «término de potencia». Se usa en <b>Análisis → Picos y potencia</b> para decirte si te sobra o te falta.</div>
+  </div>
+  <div class="card"><h2>Batería e inversor</h2>
+    <div class="ajgrid">
+      <label>Batería (kWh)<input type="number" step="0.01" min="0.5" max="100" id="aj-bateria_kwh"></label>
+      <label>Mínimo de descarga (%)<input type="number" step="1" min="0" max="90" id="aj-soc_suelo"></label>
+      <label>Reserva para la noche (%)<input type="number" step="1" min="0" max="100" id="aj-soc_reserva_valle"></label>
+      <label>Carga desde la red (kW)<input type="number" step="0.1" min="0.1" max="20" id="aj-carga_red_kw"></label>
+      <label>Inversor (kW)<input type="number" step="0.1" min="0.5" max="50" id="aj-inversor_kw"></label>
+      <label>Consumo diario aprox. (kWh)<input type="number" step="0.5" min="0.5" max="200" id="aj-consumo_diario_kwh_estimado"></label>
+    </div>
+  </div>
+  <div class="card"><h2>Placas</h2><div class="muted" style="font-size:.85rem">Las hileras, faldones y obstáculos se dibujan en <b>Paneles 3D</b> y se guardan con este mismo botón.</div></div>
+  <div class="ctrl"><button id="pr-save" style="font-family:var(--font);font-weight:600;border:1px solid var(--fg);background:var(--fg);color:var(--bg);border-radius:9px;padding:9px 18px;cursor:pointer">Guardar ajustes</button>
     <span class="muted" id="pr-status"></span></div>
 </section>
 
@@ -315,6 +349,8 @@ async function snapApi(p,q){q=q||{};
   if(p==='/api/forecast')return SNAP.forecast;
   if(p==='/api/model')return SNAP.model;
   if(p==='/api/prices')return SNAP.prices;
+  if(p==='/api/ajustes')return SNAP.ajustes||{precios:SNAP.prices,instalacion:{},contrato:{},placas:null};
+  if(p==='/api/picos')return SNAP.picos||{dias:{},hoy:isoD(TODAY)};
   return {rows:[]};}
 const api=SNAP?snapApi:liveApi;
 let lastRun=null;
@@ -469,43 +505,121 @@ function renderTramos(cont,tramos){cont.innerHTML='';const box=document.createEl
   add.onclick=()=>box.appendChild(tramoRow({nombre:'',horas:[[0,24]],precio:0.1}));cont.appendChild(add);}
 function readTramos(cont){return [...cont.querySelectorAll('.tramo')].map(d=>({nombre:d.querySelector('.t-n').value,horas:parseHoras(d.querySelector('.t-h').value),precio:+d.querySelector('.t-p').value,findesemana:d.querySelector('.t-w').checked}));}
 function applyModoUI(w,modo){$('#'+w+'-fijo-box').classList.toggle('hide',modo!=='fijo');$('#'+w+'-tramos').classList.toggle('hide',modo!=='tramos');$('#'+w+'-hint').textContent=(modo==='pvpc'||modo==='spot')?'precio real por horas de REE (no se configura aquí)':'';}
+const AJ_INST=['bateria_kwh','soc_suelo','soc_reserva_valle','carga_red_kw','inversor_kw','consumo_diario_kwh_estimado'];
+const AJ_CON=['p1_kw','p2_kw','p1_eur_kw_dia','p2_eur_kw_dia'];
+let AJ=null,AJ_UI=false;          // ajustes vigentes (los usa también «Picos y potencia»)
+async function getAjustes(){if(!AJ)AJ=await api('/api/ajustes');return AJ;}
+// ¿se puede guardar? PC: sí. Web: solo si el panel trae el botón de actualizar (token) y la clave de la sesión.
+function ajModo(){if(!SNAP)return 'pc';return window.panelRun?'nube':'no';}
+window.ajDirty=function(){const st=$('#pr-status');if(st&&ajModo()!=='no')st.textContent='Hay cambios sin guardar.';};
 async function loadPrecios(){
-  const PR=await api('/api/prices');
-  if(SNAP){$('#pr-save').disabled=true;$('#pr-save').style.opacity=.45;$('#pr-status').textContent='Solo lectura en la instantánea: los precios se cambian en la app del PC.';}
+  if(AJ_UI)return;                     // el formulario ya está relleno: no pisar cambios sin guardar al cambiar de pestaña
+  const A=await getAjustes(),PR=A.precios||await api('/api/prices'),modo=ajModo();
+  const btn=$('#pr-save');btn.disabled=modo==='no';btn.style.opacity=modo==='no'?.45:1;
+  $('#pr-status').textContent=modo==='no'?'Solo lectura: este panel no tiene el botón «Actualizar ahora», que es el que guarda los ajustes.':modo==='nube'?'Al guardar se envían cifrados con tu contraseña y el panel se regenera (1–3 min).':'';
   $('#pc-modo').value=PR.compra.modo;$('#pc-fijo').value=PR.compra.fijo??0.15;renderTramos($('#pc-tramos'),PR.compra.tramos);
   $('#pe-modo').value=PR.excedente.modo;$('#pe-fijo').value=PR.excedente.fijo??0.06;renderTramos($('#pe-tramos'),PR.excedente.tramos);
   applyModoUI('pc',PR.compra.modo);applyModoUI('pe',PR.excedente.modo);
-  $('#pc-modo').onchange=()=>applyModoUI('pc',$('#pc-modo').value);
-  $('#pe-modo').onchange=()=>applyModoUI('pe',$('#pe-modo').value);
+  $('#pc-modo').onchange=()=>{applyModoUI('pc',$('#pc-modo').value);ajDirty();};
+  $('#pe-modo').onchange=()=>{applyModoUI('pe',$('#pe-modo').value);ajDirty();};
+  AJ_INST.forEach(k=>{const v=(A.instalacion||{})[k];$('#aj-'+k).value=v??'';});
+  AJ_CON.forEach(k=>{const v=(A.contrato||{})[k];$('#aj-'+k).value=v??'';});
+  $('#t-precios').oninput=()=>ajDirty();AJ_UI=true;
 }
-if($('#pr-save'))$('#pr-save').onclick=async()=>{
-  const body={compra:{modo:$('#pc-modo').value,fijo:+$('#pc-fijo').value,tramos:readTramos($('#pc-tramos'))},
+function ajLeer(){
+  const num=k=>{const v=$('#aj-'+k).value;return v===''?undefined:+v;};
+  const inst={},con={};AJ_INST.forEach(k=>{const v=num(k);if(v!==undefined)inst[k]=v;});AJ_CON.forEach(k=>{const v=num(k);if(v!==undefined)con[k]=v;});
+  const out={instalacion:inst,contrato:con,placas:{rows:V3.rows,sep:V3.sep,obs:V3.obs,ts:V3.ts||Date.now()}};
+  if($('#pc-modo').options.length&&$('#pc-tramos').childElementCount)out.precios={compra:{modo:$('#pc-modo').value,fijo:+$('#pc-fijo').value,tramos:readTramos($('#pc-tramos'))},
     excedente:{modo:$('#pe-modo').value,fijo:+$('#pe-fijo').value,tramos:readTramos($('#pe-tramos'))}};
-  $('#pr-status').textContent='Guardando…';
-  try{const r=await fetch('/api/prices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>x.json());
-    $('#pr-status').textContent=r.ok?('✓ Guardado. € recalculados.'+((r.warnings||[]).length?' Aviso: '+r.warnings.join(' · '):'')):('✕ No guardado: '+(r.error||'error'));
-    if(r.ok)loadOverview().catch(()=>{});}
-  catch(e){$('#pr-status').textContent='✕ sin conexión con el panel';}
-};
+  return out;}
+// clave AES con la que esta persona abrió el panel (la guarda la página de acceso en esta pestaña o en «Recordar»)
+function ajClave(){const dir=location.pathname.replace(/[^/]*$/,'');
+  for(const k of ['panelsolar.k:'+dir,'panelsolar.k'])for(const w of ['sessionStorage','localStorage']){try{const v=window[w].getItem(k);if(v){const o=JSON.parse(v);if(o&&o.k)return o.k;}}catch(e){}}
+  return null;}
+async function ajCifrar(obj){const k=ajClave();if(!k)throw new Error('vuelve a entrar con tu contraseña para poder guardar');
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(JSON.stringify(obj))));
+  const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);let bin='';all.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
+async function saveAjustes(){
+  const modo=ajModo(),btns=[$('#pr-save'),$('#v3-save')].filter(Boolean);
+  const st={set textContent(t){['#pr-status','#v3-status'].forEach(id=>{const e=$(id);if(e)e.textContent=t;});}};
+  const btn={set disabled(v){btns.forEach(b=>b.disabled=v);}};
+  if(modo==='no'){st.textContent='Este panel no puede guardar ajustes (falta el botón «Actualizar ahora»).';return;}
+  if(!AJ_UI)await loadPrecios().catch(()=>{});      // rellena el formulario con lo vigente antes de leerlo
+  const body=ajLeer();btn.disabled=true;st.textContent='Guardando…';
+  try{
+    if(modo==='pc'){
+      const r=await fetch('/api/ajustes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(x=>x.json());
+      if(!r.ok)throw new Error(r.error||'error');AJ=r.ajustes;PK.data=null;
+      st.textContent='✓ Guardado. € recalculados.'+((r.warnings||[]).length?' Aviso: '+r.warnings.join(' · '):'');
+      loadOverview().catch(()=>{});btn.disabled=false;return;}
+    const blob=await ajCifrar({ajustes:body,ts:Date.now()});
+    if(blob.length>60000)throw new Error('demasiados datos para enviar');
+    await window.panelRun({ajustes:blob},t=>{st.textContent=t;});
+  }catch(e){st.textContent='✕ No guardado: '+(e.message||e);btn.disabled=false;}
+}
+if($('#pr-save'))$('#pr-save').onclick=saveAjustes;
 
 // ---- PANELES 3D (visor portado) ----
-const V3={rows:[{cols:5,tilt:30,azi:0},{cols:5,tilt:30,azi:0}],sep:0.2,obs:{on:false,type:'edificio',h:6,dist:8,az:0,halfW:2.5},ctx:null,cvW:0,cvH:300,camAz:-0.55,camEl:0.52,scale:52,sunP:0.5,rafOn:false,ready:false};
-function v3save(){try{localStorage.setItem('v3cfg',JSON.stringify({rows:V3.rows,sep:V3.sep,obs:V3.obs}));}catch(e){}}
-(function v3restore(){try{var c=JSON.parse(localStorage.getItem('v3cfg')||'null');if(!c)return;
+const V3={rows:[{cols:5,tilt:30,azi:0},{cols:5,tilt:30,azi:0}],sep:0.2,obs:{on:false,type:'edificio',h:6,dist:8,az:0,halfW:2.5},ctx:null,cvW:0,cvH:300,camAz:0.55,camEl:0.52,scale:52,sunP:0.5,rafOn:false,ready:false};
+function v3save(){V3.ts=Date.now();try{localStorage.setItem('v3cfg',JSON.stringify({rows:V3.rows,sep:V3.sep,obs:V3.obs,ts:V3.ts}));}catch(e){}if(window.ajDirty)ajDirty('placas');}
+function v3apply(c){if(!c||typeof c!=='object')return;
   if(Array.isArray(c.rows)&&c.rows.length)V3.rows=c.rows.slice(0,8).map(r=>({cols:Math.max(1,Math.min(10,+r.cols||5)),tilt:Math.max(0,Math.min(60,+r.tilt||0)),azi:Math.max(-90,Math.min(90,+r.azi||0))}));
   if(typeof c.sep==='number')V3.sep=Math.max(0,Math.min(0.9,c.sep));
-  if(c.obs&&typeof c.obs==='object')Object.assign(V3.obs,{on:!!c.obs.on,type:c.obs.type==='arbol'?'arbol':'edificio',h:+c.obs.h||6,dist:+c.obs.dist||8,az:+c.obs.az||0,halfW:+c.obs.halfW||2.5});}catch(e){}})();
+  if(c.obs&&typeof c.obs==='object')Object.assign(V3.obs,{on:!!c.obs.on,type:c.obs.type==='arbol'?'arbol':'edificio',h:+c.obs.h||6,dist:+c.obs.dist||8,az:+c.obs.az||0,halfW:+c.obs.halfW||2.5});
+  V3.ts=+c.ts||0;}
+// lo guardado en la nube (ajustes del panel) manda, salvo que en este aparato haya cambios más nuevos sin guardar
+function v3restore(nube){var loc=null;try{loc=JSON.parse(localStorage.getItem('v3cfg')||'null');}catch(e){}
+  if(nube&&nube.rows&&(!loc||(+loc.ts||0)<=(+nube.ts||0)))v3apply(nube);else if(loc)v3apply(loc);}
+v3restore(window.__SNAP__&&window.__SNAP__.ajustes&&window.__SNAP__.ajustes.placas);
 function v3col(v){try{return getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888'}catch(e){return '#888'}}
-function v3project(p){var ca=Math.cos(V3.camAz),sa=Math.sin(V3.camAz);var x1=p[0]*ca-p[2]*sa,z1=p[0]*sa+p[2]*ca,y1=p[1];var ce=Math.cos(V3.camEl),se=Math.sin(V3.camEl);var y2=y1*ce-z1*se,z2=y1*se+z1*ce;return [V3.cvW/2+x1*V3.scale,V3.cvH*0.6-y2*V3.scale,z2];}
+function v3project(p){var ca=Math.cos(V3.camAz),sa=Math.sin(V3.camAz),px=-p[0];var x1=px*ca-p[2]*sa,z1=px*sa+p[2]*ca,y1=p[1];var ce=Math.cos(V3.camEl),se=Math.sin(V3.camEl);var y2=y1*ce-z1*se,z2=y1*se+z1*ce;return [V3.cvW/2+x1*V3.scale,V3.cvH*0.6-y2*V3.scale,z2];}
 function v3sunPos(p){var phi=(p-0.5)*Math.PI,alt=0.45+0.9*Math.sin(p*Math.PI),R=3.6;return [R*Math.cos(alt)*Math.sin(phi),R*Math.sin(alt),R*Math.cos(alt)*Math.cos(phi)];}
 function v3warp(x,zc,z0,sA,cA,caz,saz,py){var dz=zc-z0,y=py-dz*sA,z=z0+dz*cA;return [x*caz+z*saz,y,-x*saz+z*caz];}
-function v3panelField(){var py=0.5,X=1.3,gap=0.05,out=[],R=V3.rows,n=Math.max(1,R.length);
-  var rd=Math.min(0.72,1.5/n),sep=V3.sep,top=(n*rd+(n-1)*sep)/2;
-  for(var ri=0;ri<R.length;ri++){var row=R[ri],a=row.tilt*Math.PI/180,az=row.azi*Math.PI/180,sA=Math.sin(a),cA=Math.cos(a),caz=Math.cos(az),saz=Math.sin(az),nrm=[sA*saz,cA,sA*caz];
-    var za=top-ri*(rd+sep),zb=za-rd,z0=za,cols=Math.max(1,row.cols),cw=2*X/cols;
-    for(var c=0;c<cols;c++){var xa=-X+c*cw+gap,xb=-X+(c+1)*cw-gap;
-      out.push({q:[v3warp(xa,za,z0,sA,cA,caz,saz,py),v3warp(xb,za,z0,sA,cA,caz,saz,py),v3warp(xb,zb,z0,sA,cA,caz,saz,py),v3warp(xa,zb,z0,sA,cA,caz,saz,py)],n:nrm});}}
+// Mundo: +x = Oeste, +z = Sur, y = arriba. Las hileras con la misma orientación forman un faldón;
+// cada faldón se coloca en su lado (el que mira al Oeste, al oeste del centro) con la cumbrera en el medio.
+function v3house(){var X=1.3,gap=0.05,EAVE=0.35,groups={},order=[];
+  V3.rows.forEach(function(r){var k=String(r.azi);if(!groups[k]){groups[k]=[];order.push(k);}groups[k].push(r);});
+  var multi=order.length>1,out=[],RIDGE=0,placed=[];
+  // primera pasada: la caída de cada faldón, para que todos compartan la misma cumbrera
+  function drops(rows){var rd=Math.min(0.72,1.5/rows.length),d=0;rows.forEach(function(r,i){if(i>0)d+=V3.sep*Math.sin(rows[i-1].tilt*Math.PI/180);d+=rd*Math.sin(r.tilt*Math.PI/180);});return d;}
+  order.forEach(function(k){RIDGE=Math.max(RIDGE,EAVE+drops(groups[k]));});
+  order.forEach(function(k){var rows=groups[k],az=(+k)*Math.PI/180,dir=[Math.sin(az),Math.cos(az)],lat=[Math.cos(az),-Math.sin(az)];
+    var n=rows.length,rd=Math.min(0.72,1.5/n),sep=V3.sep,segs=[],u=0,drop=0;
+    rows.forEach(function(r,i){var t=r.tilt*Math.PI/180;
+      if(i>0){var tp=rows[i-1].tilt*Math.PI/180,du=sep*Math.cos(tp),dd=sep*Math.sin(tp);segs.push({u0:u,u1:u+du,d0:drop,d1:drop+dd,t:tp});u+=du;drop+=dd;}
+      var du2=rd*Math.cos(t),dd2=rd*Math.sin(t);segs.push({u0:u,u1:u+du2,d0:drop,d1:drop+dd2,t:t,row:r});u+=du2;drop+=dd2;});
+    var Dh=u,yTop=multi?RIDGE:EAVE+drop,W=X+0.12,u0=multi?0:-Dh/2;
+    // se aleja del centro lo justo para no pisar a los faldones ya colocados (en L, en U…)
+    function foot(o){return [[o,-W],[o,W],[o+Dh+0.12,W],[o+Dh+0.12,-W]].map(function(q){var w=q[0];return [dir[0]*w+lat[0]*q[1],dir[1]*w+lat[1]*q[1]];});}
+    if(multi){var tries=0;while(placed.some(function(f){return v3overlap(f,foot(u0));})&&tries++<60)u0+=0.1;placed.push(foot(u0));}
+    function P(uu,v,y){var w=u0+uu;return [dir[0]*w+lat[0]*v,y,dir[1]*w+lat[1]*v];}
+    function nrm(t){return [Math.sin(t)*dir[0],Math.cos(t),Math.sin(t)*dir[1]];}
+    var g={roof:[],walls:[],panels:[],c:P(Dh/2,0,EAVE)};
+    // tejado: un tramo por hilera y por separación (sigue la inclinación de cada hilera), con alero
+    var prof=[[-0.04,yTop+0.04*Math.tan(segs[0].t)]];segs.forEach(function(sg){prof.push([sg.u1,yTop-sg.d1]);});
+    var last=segs[segs.length-1];prof.push([Dh+0.12,yTop-last.d1-0.12*Math.tan(last.t)]);
+    for(var i=0;i+1<prof.length;i++){var a0=prof[i],a1=prof[i+1],t=Math.atan2(a0[1]-a1[1],a1[0]-a0[0]);
+      g.roof.push({q:[P(a0[0],-W,a0[1]),P(a0[0],W,a0[1]),P(a1[0],W,a1[1]),P(a1[0],-W,a1[1])],n:nrm(t)});}
+    // paredes: frente (alero), fondo (cumbrera) y dos costados con el perfil del tejado
+    var ue=Dh,ye=yTop-last.d1,side=[[0,0]].concat([[0,yTop]],segs.map(function(sg){return [sg.u1,yTop-sg.d1];}),[[ue,0]]);
+    g.walls.push({q:[P(ue,-X,0),P(ue,X,0),P(ue,X,ye),P(ue,-X,ye)],n:[dir[0],0,dir[1]]});
+    g.walls.push({q:[P(0,X,0),P(0,-X,0),P(0,-X,yTop),P(0,X,yTop)],n:[-dir[0],0,-dir[1]]});
+    [-X,X].forEach(function(v){g.walls.push({q:side.map(function(pp){return P(pp[0],v,pp[1]);}),n:[lat[0]*Math.sign(v),0,lat[1]*Math.sign(v)]});});
+    // placas, un poco por encima del tejado
+    segs.forEach(function(sg){if(!sg.row)return;var cols=Math.max(1,sg.row.cols),cw=2*X/cols,lift=0.03;
+      for(var c=0;c<cols;c++){var va=-X+c*cw+gap,vb=-X+(c+1)*cw-gap;
+        g.panels.push({q:[P(sg.u0+0.02,va,yTop-sg.d0+lift),P(sg.u0+0.02,vb,yTop-sg.d0+lift),P(sg.u1-0.02,vb,yTop-sg.d1+lift),P(sg.u1-0.02,va,yTop-sg.d1+lift)],n:nrm(sg.t)});}});
+    out.push(g);});
   return out;}
+// ¿se solapan dos polígonos convexos? (ejes separadores; tocarse en un borde no cuenta)
+function v3overlap(A,B){function axes(P){return P.map(function(p,i){var q=P[(i+1)%P.length];return [q[1]-p[1],p[0]-q[0]];});}
+  return axes(A).concat(axes(B)).every(function(ax){function pr(P){var v=P.map(function(p){return p[0]*ax[0]+p[1]*ax[1];});return [Math.min.apply(0,v),Math.max.apply(0,v)];}
+    var a=pr(A),b=pr(B),L=Math.hypot(ax[0],ax[1])||1;return Math.min(a[1],b[1])-Math.max(a[0],b[0])>0.02*L;});}
+// ¿la cara mira hacia la cámara? (para no pintar caras de espaldas)
+function v3facing(n){var o=v3project([0,0,0]),e=v3project(n);return e[2]-o[2]>0;}
 function v3obsScene(){var ob=V3.obs,az=ob.az*Math.PI/180,ds=Math.max(1.35,Math.min(2.9,ob.dist*0.14)),hs=Math.max(0.3,Math.min(2.4,ob.h*0.16)),wb=Math.max(0.28,Math.min(0.95,ob.halfW*0.18));return {ox:Math.sin(az)*ds,oz:Math.cos(az)*ds,hs:hs,wb:wb,ds:ds,az:az};}
 function v3hull(ps){ps=ps.slice().sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});if(ps.length<3)return ps;function cr(o,a,b){return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);}var lo=[],hi=[],i,j;for(i=0;i<ps.length;i++){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],ps[i])<=0)lo.pop();lo.push(ps[i]);}for(j=ps.length-1;j>=0;j--){while(hi.length>=2&&cr(hi[hi.length-2],hi[hi.length-1],ps[j])<=0)hi.pop();hi.push(ps[j]);}lo.pop();hi.pop();return lo.concat(hi);}
 function v3drawShadow(sp){var ctx=V3.ctx;if(!V3.obs.on||sp[1]<=0.08)return;var o=v3obsScene();function gsh(px,py,pz){var tt=py/sp[1];return [px-tt*sp[0],pz-tt*sp[2]];}ctx.fillStyle='rgba(12,16,30,0.22)';
@@ -522,9 +636,16 @@ function v3draw(){var ctx=V3.ctx;if(!ctx)return;ctx.clearRect(0,0,V3.cvW,V3.cvH)
   v3drawShadow(sp);
   var labels=[['S',[0,0.1,3.0],v3col('--gen')],['N',[0,0.1,-3.0],'#e0603f'],['E',[-3.0,0.1,0],v3col('--muted')],['O',[3.0,0.1,0],v3col('--muted')]];ctx.font='600 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';labels.forEach(function(l){var s=v3project(l[1]);ctx.fillStyle=l[2];ctx.fillText(l[0],s[0],s[1]);});
   var shaded=v3inShadow(sp);
-  var m1=v3project([0,0,0.78]),m2=v3project([0,0.5,0.78]);ctx.strokeStyle=v3col('--muted');ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(m1[0],m1[1]);ctx.lineTo(m2[0],m2[1]);ctx.stroke();
-  var mods=v3panelField().map(function(m){var pr=m.q.map(v3project);return {pr:pr,n:m.n,depth:(pr[0][2]+pr[1][2]+pr[2][2]+pr[3][2])/4};});mods.sort(function(a,b){return a.depth-b.depth;});
-  mods.forEach(function(m){var br=Math.max(0.12,(m.n[0]*sp[0]+m.n[1]*sp[1]+m.n[2]*sp[2])/sl);if(shaded)br=0.12;var shade=Math.round(40+br*150);ctx.beginPath();m.pr.forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);});ctx.closePath();ctx.fillStyle='rgb('+Math.round(18+br*40)+','+(48+shade*0.5|0)+','+(100+shade*0.6|0)+')';ctx.fill();ctx.lineWidth=1.4;ctx.strokeStyle='rgba(10,18,34,.55)';ctx.stroke();});
+  function poly(pr,fill,stroke,lw){ctx.beginPath();pr.forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);});ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw||1;ctx.strokeStyle=stroke;ctx.stroke();}}
+  function lit(n){return Math.max(0.25,(n[0]*sp[0]+n[1]*sp[1]+n[2]*sp[2])/sl);}
+  var house=v3house().map(function(g){g.depth=v3project(g.c)[2];return g;});house.sort(function(a,b){return a.depth-b.depth;});
+  house.forEach(function(g){
+    var roofF=g.roof.filter(function(f){return v3facing(f.n);}),roofB=g.roof.filter(function(f){return !v3facing(f.n);});
+    roofB.forEach(function(f){var l=lit(f.n),t=Math.round(60+l*90);poly(f.q.map(v3project),'rgb('+(t+40)+','+(t*0.55|0)+','+(t*0.42|0)+')','rgba(0,0,0,.25)');});
+    g.walls.filter(function(f){return v3facing(f.n);}).forEach(function(f){var l=lit(f.n),t=Math.round(150+l*80);poly(f.q.map(v3project),'rgb('+t+','+(t-12)+','+(t-30)+')','rgba(0,0,0,.25)');});
+    roofF.forEach(function(f){var l=lit(f.n),t=Math.round(60+l*90);poly(f.q.map(v3project),'rgb('+(t+40)+','+(t*0.55|0)+','+(t*0.42|0)+')','rgba(0,0,0,.25)');});
+    if(roofF.length||!g.roof.length)g.panels.forEach(function(m){if(!v3facing(m.n))return;var br=Math.max(0.12,(m.n[0]*sp[0]+m.n[1]*sp[1]+m.n[2]*sp[2])/sl);if(shaded)br=0.12;var shade=Math.round(40+br*150);
+      poly(m.q.map(v3project),'rgb('+Math.round(18+br*40)+','+(48+shade*0.5|0)+','+(100+shade*0.6|0)+')','rgba(10,18,34,.55)',1.4);});});
   v3drawObstacle(sp);
   // el sol, al final, siempre visible por encima (en el cielo)
   var rg=ctx.createRadialGradient(sproj[0],sproj[1],1,sproj[0],sproj[1],18);rg.addColorStop(0,'#ffe08a');rg.addColorStop(1,'rgba(255,211,77,0)');
@@ -542,6 +663,7 @@ function v3ctrlHTML(){return `
 <div id="v3-rows-list"></div>
 <button type="button" id="v3-addrow" style="font-size:.8rem;border:1px dashed var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:7px 14px;cursor:pointer;margin:4px 0 8px">+ Añadir hilera</button>
 <label style="display:block;font-size:.78rem;color:var(--muted);margin:4px 0 8px">Separación entre hileras <b id="v3-sepl" style="color:var(--fg)">${V3.sep.toFixed(2)}</b><input type="range" id="v3-sep" min="0" max="0.9" step="0.05" value="${V3.sep}" style="width:100%"></label>
+<div class="ctrl" style="margin:10px 0 4px"><button type="button" id="v3-save" style="font-family:var(--font);font-weight:600;border:1px solid var(--fg);background:var(--fg);color:var(--bg);border-radius:9px;padding:7px 14px;cursor:pointer">Guardar placas</button><span class="muted" id="v3-status" style="font-size:.8rem"></span></div>
 <div class="ctrl" style="margin-top:4px"><span style="font-size:.8rem;color:var(--muted)">Obstáculo</span><button type="button" class="v3obs" data-o="off">Ninguno</button><button type="button" class="v3obs" data-o="edificio">Edificio</button><button type="button" class="v3obs" data-o="arbol">Árbol</button></div>
 <div id="v3-obsctl" style="display:none;flex-wrap:wrap;gap:14px;margin-top:4px">
 <label style="flex:1 1 130px;font-size:.78rem;color:var(--muted)">Altura <b id="v3-ohl" style="color:var(--fg)">${V3.obs.h} m</b><input type="range" id="v3-oh" min="2" max="16" step="1" value="${V3.obs.h}" style="width:100%"></label>
@@ -563,6 +685,7 @@ function v3renderRows(){var cont=document.getElementById('v3-rows-list');if(!con
     cont.appendChild(d);});}
 function v3bind(){var g=id=>document.getElementById(id);
   v3renderRows();
+  g('v3-save').onclick=function(){saveAjustes();};if(ajModo()==='no'){g('v3-save').disabled=true;g('v3-save').style.opacity=.45;g('v3-status').textContent='Se guarda solo en este aparato.';}
   g('v3-addrow').onclick=function(){var l=V3.rows[V3.rows.length-1]||{cols:5,tilt:30,azi:0};if(V3.rows.length>=8)return;V3.rows.push({cols:l.cols,tilt:l.tilt,azi:l.azi});v3renderRows();v3info();v3save();if(!V3.rafOn)v3draw();};
   g('v3-sep').oninput=function(){V3.sep=+this.value;g('v3-sepl').textContent=(+this.value).toFixed(2);v3save();if(!V3.rafOn)v3draw();};
   document.querySelectorAll('.v3obs').forEach(b=>{b.classList.toggle('on',(b.dataset.o==='off'&&!V3.obs.on)||(V3.obs.on&&V3.obs.type===b.dataset.o));b.onclick=()=>{var o=b.dataset.o;V3.obs.on=(o!=='off');if(o!=='off'){V3.obs.type=o;V3.obs.halfW=(o==='edificio'?2.5:1.6);}document.querySelectorAll('.v3obs').forEach(x=>x.classList.toggle('on',x===b));g('v3-obsctl').style.display=V3.obs.on?'flex':'none';v3info();v3save();if(!V3.rafOn)v3draw();};});
@@ -571,11 +694,12 @@ function v3bind(){var g=id=>document.getElementById(id);
   g('v3-od').oninput=function(){V3.obs.dist=+this.value;g('v3-odl').textContent=this.value+' m';v3save();if(!V3.rafOn)v3draw();};
   g('v3-oa').oninput=function(){V3.obs.az=+this.value;g('v3-oal').textContent=v3aziLabel(+this.value);v3save();if(!V3.rafOn)v3draw();};}
 function initViz3d(){var cv=$('#gl3d');if(!cv)return;V3.ctx=cv.getContext('2d');if(!V3.ctx)return;
+  if(!SNAP)getAjustes().then(function(a){if(a&&a.placas){v3restore(a.placas);v3renderRows();v3info();v3draw();}}).catch(function(){});
   $('#v3-ctrl').innerHTML=v3ctrlHTML();v3bind();v3info();
   v3resize();v3start();
   var vw=$('#viewer3d'),drag=false,px=0;
   vw.addEventListener('pointerdown',ev=>{drag=true;px=ev.clientX;try{vw.setPointerCapture(ev.pointerId)}catch(e){}});
-  vw.addEventListener('pointermove',ev=>{if(!drag)return;V3.camAz-=(ev.clientX-px)*0.012;px=ev.clientX;if(!V3.rafOn)v3draw();});
+  vw.addEventListener('pointermove',ev=>{if(!drag)return;V3.camAz+=(ev.clientX-px)*0.012;px=ev.clientX;if(!V3.rafOn)v3draw();});
   vw.addEventListener('pointerup',()=>{drag=false;});window.addEventListener('resize',v3resize);V3.ready=true;}
 function v3start(){if(matchMedia('(prefers-reduced-motion:reduce)').matches){v3draw();return;}if(!V3.rafOn){V3.rafOn=true;requestAnimationFrame(v3loop);}}
 function v3stop(){V3.rafOn=false;}   // no gastar batería animando una pestaña que no se ve
@@ -656,7 +780,56 @@ async function exLoad(){exSeg();exCrumb();exCtx();$('#ex-stats').innerHTML='<div
   catch(e){$('#ex-stats').innerHTML='';showErr(e);lastRun=exLoad;return;}
   $('#err').classList.add('hide');
   EX.data=d;$('#ex-note').textContent=d.note||(d.missing?'Este día no está en la instantánea (solo los últimos 14 días llevan curva intradía).':'');exChips();exChart();exStats();}
-function loadAnalisis(){return exLoad();}
+function loadAnalisis(){loadPicos().catch(e=>{$('#pk-verdict').textContent='No se pudieron cargar los picos: '+(e.message||e);});return exLoad();}
+// ---- PICOS Y POTENCIA (resumen diario: máx. por hora de compra y consumo, máx. del día de producción y vertido) ----
+const PK={n:30,data:null};
+const DSEM=['L','M','X','J','V','S','D'];
+function pkP1(dw,h){return dw>=1&&dw<=5&&h>=8;}            // 2.0TD: P1 = laborables 8-24 h
+function pkUp(v){return Math.ceil(v*10-1e-9)/10;}
+const kw=v=>v==null?'—':(+v).toFixed(2).replace('.',',')+' kW';
+const fdia=d=>{const x=new Date(d+'T12:00');return DSEM[(x.getDay()+6)%7]+' '+d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4);};
+async function loadPicos(){
+  if(!PK.data)PK.data=await api('/api/picos');
+  document.querySelectorAll('#pk-per button').forEach(b=>{b.classList.toggle('on',+b.dataset.n===PK.n);b.onclick=()=>{PK.n=+b.dataset.n;loadPicos();};});
+  const A=await getAjustes().catch(()=>({contrato:{}})),C0=A.contrato||{};
+  const con={p1:+C0.p1_kw||3.3,p2:+C0.p2_kw||+C0.p1_kw||3.3,e1:C0.p1_eur_kw_dia!=null?+C0.p1_eur_kw_dia:0.09,e2:C0.p2_eur_kw_dia!=null?+C0.p2_eur_kw_dia:0.01};
+  const all=PK.data.dias||{},lo=isoD(new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()-PK.n+1));
+  const dias=Object.keys(all).filter(d=>d>=lo&&all[d]&&Array.isArray(all[d].i)).sort();
+  const tot=Object.keys(all).filter(d=>all[d]&&Array.isArray(all[d].i)).length;
+  $('#pk-cov').textContent=dias.length+' de '+PK.n+' días con datos'+(tot<PK.n&&PK.n>30?' · se va completando en cada actualización':'');
+  const per={p1:{imp:0,cons:0,h80:0,h100:0},p2:{imp:0,cons:0,h80:0,h100:0}},top={i:[0],c:[0],g:[0],e:[0]},heat=[...Array(7)].map(()=>[...Array(24)].map(()=>[0,0])),filas=[];
+  dias.forEach(d=>{const r=all[d],dw=new Date(d+'T12:00').getDay(),row=(dw+6)%7;let mi=0,hi=0,mc=0,hc=0;
+    for(let h=0;h<24;h++){const im=r.i[h],c=r.c?r.c[h]:null,k=pkP1(dw,h)?'p1':'p2',lim=con[k];
+      if(im!=null){per[k].imp=Math.max(per[k].imp,im);if(im>0.8*lim)per[k].h80++;if(im>lim)per[k].h100++;if(im>mi){mi=im;hi=h;}if(im>top.i[0])top.i=[im,d,h];}
+      if(c!=null){per[k].cons=Math.max(per[k].cons,c);heat[row][h][0]+=c;heat[row][h][1]++;if(c>mc){mc=c;hc=h;}if(c>top.c[0])top.c=[c,d,h];}}
+    if(r.g>top.g[0])top.g=[r.g,d];if(r.e>top.e[0])top.e=[r.e,d];
+    filas.push({d:d,mi:mi,hi:hi,mc:mc,hc:hc});});
+  const cuando=t=>t[1]?fdia(t[1])+(t[2]!=null?' · '+t[2]+' h':''):'sin datos';
+  $('#pk-kpis').innerHTML=[['Pico compra red',top.i,'--buy'],['Pico consumo casa',top.c,'--cons'],['Pico producción solar',top.g,'--gen'],['Pico vertido a red',top.e,'--exp']]
+    .map(x=>`<div class="kpi"><div class="v" style="color:var(${x[2]})">${x[1][1]?(+x[1][0]).toFixed(2).replace('.',','):'—'}<small> kW</small></div><div class="k">${x[0]}</div><div class="muted" style="font-size:.72rem;margin-top:3px">${cuando(x[1])}</div></div>`).join('');
+  const tb=$('#pk-tbl tbody');
+  if(!dias.length){tb.innerHTML='';$('#pk-verdict').textContent='Aún no hay datos de potencia de este periodo. Se van guardando en cada actualización (hasta un año).';$('#pk-heat').innerHTML='';$('#pk-top tbody').innerHTML='';return;}
+  const rec={},seg={};['p1','p2'].forEach(k=>{rec[k]=Math.max(1,pkUp(per[k].imp*1.15));seg[k]=Math.max(1,pkUp(per[k].cons*1.15));});
+  tb.innerHTML=['p1','p2'].map(k=>`<tr><td><b>${k.toUpperCase()}</b> ${k==='p1'?'punta+llano':'valle'}</td><td>${kw(con[k])}</td><td>${kw(per[k].imp)}</td><td><b>${kw(rec[k])}</b></td><td>${kw(per[k].cons)}</td><td>${per[k].h80}</td><td style="color:${per[k].h100?'var(--crit)':'inherit'}">${per[k].h100}</td></tr>`).join('');
+  const eur=k=>(con[k]-rec[k])*(k==='p1'?con.e1:con.e2)*365,ah=eur('p1')+eur('p2');
+  const eurSeg=['p1','p2'].reduce((t,k)=>t+(con[k]-seg[k])*(k==='p1'?con.e1:con.e2)*365,0);
+  const fE=v=>Math.abs(v).toFixed(0)+' €/año';
+  const partes=['p1','p2'].map(k=>{const K=k.toUpperCase(),d=con[k]-rec[k];
+    if(Math.abs(d)<0.1)return `<b>${K}</b>: bien ajustada (${kw(con[k])}).`;
+    if(d>0)return `<b>${K}: te sobra.</b> Podrías bajar de ${kw(con[k])} a ${kw(rec[k])}.`;
+    if(!per[k].h100)return `<b>${K}: algo justa.</b> El pico de compra fue ${kw(per[k].imp)}; con el 15 % de margen serían ${kw(rec[k])}.`;
+    return `<b>${K}: te falta.</b> La compra a la red llegó a ${kw(per[k].imp)} y pasó de lo contratado ${per[k].h100} h: sube de ${kw(con[k])} a ${kw(rec[k])} para que no salte el limitador.`;});
+  let txt=partes.join(' ')+(Math.abs(ah)<1?'':` <br>Con P1 ${kw(rec.p1)} y P2 ${kw(rec.p2)} pagarías unos <b>${fE(ah)} ${ah>0?'menos':'más'}</b> de término de potencia.`);
+  if(per.p1.cons>rec.p1*1.05||per.p2.cons>rec.p2*1.05)
+    txt+=` <br>Ojo: la casa ha llegado a consumir ${kw(Math.max(per.p1.cons,per.p2.cons))}. Si la batería está vacía o el inversor se para, eso lo tiraría de la red. Opción segura: P1 ${kw(seg.p1)} y P2 ${kw(seg.p2)} (${eurSeg>=0?'ahorro':'coste extra'} de ${fE(eurSeg)}).`;
+  if(dias.length<30)txt+=' <br><span class="muted">Con menos de 30 días la recomendación es orientativa: mírala con 90 días o 1 año antes de cambiar el contrato.</span>';
+  $('#pk-verdict').innerHTML=txt+' <span class="muted">(Cambia potencia y €/kW en Ajustes.)</span>';
+  let mx=0;heat.forEach(r=>r.forEach(c=>{if(c[1])mx=Math.max(mx,c[0]/c[1]);}));
+  $('#pk-heat').innerHTML='<tr><th></th>'+[...Array(24)].map((_,h)=>`<th>${h}</th>`).join('')+'</tr>'+heat.map((r,i)=>'<tr><th>'+DSEM[i]+'</th>'+r.map(c=>{if(!c[1])return '<td></td>';const v=c[0]/c[1],a=mx?v/mx:0;
+    return `<td title="${v.toFixed(2)} kW" style="background:color-mix(in srgb,var(--cons) ${Math.round(a*85+5)}%,transparent);color:${a>0.55?'#fff':'var(--fg)'}">${v>=10?v.toFixed(0):v.toFixed(1)}</td>`;}).join('')+'</tr>').join('');
+  filas.sort((a,b)=>b.mi-a.mi);
+  $('#pk-top tbody').innerHTML=filas.slice(0,8).map(f=>`<tr><td>${fdia(f.d)}</td><td><b>${kw(f.mi)}</b></td><td>${f.hi} h</td><td>${kw(f.mc)}</td><td>${f.hc} h</td></tr>`).join('');
+}
 function exCSV(){var d=EX.data;if(!d)return;var cols,rows2;
   if(EX.level==='dia'){cols=['t','gen','cons','soc','purchase','export','charge','discharge'];rows2=exBucket(d.series||[],EX.res);}
   else{cols=['label','gen','est','cons','export','purchase','charge','discharge'];rows2=d.rows||[];}

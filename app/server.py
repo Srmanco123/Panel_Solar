@@ -20,11 +20,13 @@ import dataset
 import model as modelmod
 import battery
 import prices
+import ajustes as ajmod
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("DEYE_PORT", "8733"))
 CONFIG_PATH = os.path.join(HERE, "config.json")
 CSV_PATH = os.path.join(HERE, "data", "history.csv")
+PICOS_PATH = os.path.join(HERE, "picos.json")
 
 app = Flask(__name__, static_folder=None)
 
@@ -58,6 +60,11 @@ class BadRequest(ValueError):
 
 @app.errorhandler(BadRequest)
 def _bad_request(e):
+    return jsonify({"error": str(e)}), 400
+
+
+@app.errorhandler(ajmod.AjusteError)
+def _bad_ajuste(e):
     return jsonify({"error": str(e)}), 400
 
 
@@ -610,65 +617,31 @@ def model_info():
     })
 
 
-# ---------------- precios (lectura / escritura) ----------------
+# ---------------- precios y ajustes (lectura / escritura) ----------------
 def _default_precios(cfg):
-    inst = cfg.get("instalacion", {})
-    return {
-        "compra": {"modo": "tramos", "fijo": 0.15, "tramos": [
-            {"nombre": "valle", "horas": [[0, 8]], "findesemana": True, "precio": inst.get("precio_valle_eur_kwh", 0.10)},
-            {"nombre": "llano", "horas": [[8, 10], [14, 18], [22, 24]], "precio": 0.15},
-            {"nombre": "punta", "horas": [[10, 14], [18, 22]], "precio": inst.get("precio_punta_eur_kwh", 0.21)}]},
-        "excedente": {"modo": "fijo", "fijo": inst.get("precio_excedente_eur_kwh", 0.06),
-                      "tramos": [{"nombre": "todo el día", "horas": [[0, 24]], "precio": 0.06}]},
-    }
+    return ajmod.precios_por_defecto(cfg)
 
 
 def _clean_precios(data):
     """Valida y normaliza lo que llega de la web. Devuelve (precios, avisos)."""
-    if not isinstance(data, dict):
-        raise BadRequest("formato de precios no válido")
-    out, warns = {}, []
+    return ajmod.limpiar_precios(data)
 
-    def price(v, what):
-        try:
-            p = float(v)
-        except (TypeError, ValueError):
-            raise BadRequest(f"{what}: precio no numérico")
-        if not (0 <= p <= 2) or p != p:
-            raise BadRequest(f"{what}: precio fuera de rango (0–2 €/kWh): {v}")
-        return p
-    for kind, modes, dflt in (("compra", ("fijo", "tramos", "pvpc"), 0.15),
-                              ("excedente", ("fijo", "tramos", "spot"), 0.06)):
-        sec = data.get(kind)
-        if not isinstance(sec, dict) or sec.get("modo") not in modes:
-            raise BadRequest(f"{kind}: modo no válido")
-        tramos = []
-        for i, t in enumerate(sec.get("tramos") or []):
-            nombre = str(t.get("nombre") or f"tramo {i + 1}")[:30]
-            horas = []
-            for rng in t.get("horas") or []:
-                try:
-                    a, b = int(rng[0]), int(rng[1])
-                except (TypeError, ValueError, IndexError):
-                    raise BadRequest(f"{kind} · {nombre}: horas no válidas")
-                if not (0 <= a < b <= 24):
-                    raise BadRequest(f"{kind} · {nombre}: tramo {a}-{b} no válido (usa p. ej. 0-8)")
-                horas.append([a, b])
-            tramos.append({"nombre": nombre, "horas": horas, "precio": price(t.get("precio"), f"{kind} · {nombre}"),
-                           "findesemana": bool(t.get("findesemana"))})
-        fijo = price(sec.get("fijo", dflt), kind)
-        if sec["modo"] == "tramos":
-            if not tramos:
-                raise BadRequest(f"{kind}: el modo por tramos necesita al menos un tramo")
-            cover = [sum(1 for t in tramos for a, b in t["horas"] if a <= h < b) for h in range(24)]
-            gaps = [h for h, c in enumerate(cover) if c == 0]
-            dup = [h for h, c in enumerate(cover) if c > 1]
-            if gaps:
-                warns.append(f"{kind}: horas sin tramo {gaps} → se les aplica el precio fijo ({fijo} €)")
-            if dup:
-                warns.append(f"{kind}: horas en más de un tramo {dup} → manda el primero de la lista")
-        out[kind] = {"modo": sec["modo"], "fijo": fijo, "tramos": tramos}
-    return out, warns
+
+def _save_cfg(cfg):
+    tmp = CONFIG_PATH + ".tmp"          # escritura atómica: nunca deja config.json a medias
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, CONFIG_PATH)
+    s = S()
+    s["cfg"] = cfg
+    s["inst"] = cfg["instalacion"]
+    s["compra"], s["exced"] = prices.build_models(cfg)
+    return s
+
+
+def _solo_local():
+    # escribir la configuración solo desde este mismo PC (aunque el panel esté abierto a la WiFi)
+    return request.remote_addr in ("127.0.0.1", "::1")
 
 
 @app.get("/api/prices")
@@ -679,20 +652,107 @@ def get_prices():
 
 @app.post("/api/prices")
 def post_prices():
-    # escribir la configuración solo desde este mismo PC (aunque el panel esté abierto a la WiFi)
-    if request.remote_addr not in ("127.0.0.1", "::1"):
+    if not _solo_local():
         return jsonify({"error": "los precios solo se pueden cambiar desde el propio PC"}), 403
     precios, warns = _clean_precios(request.get_json(force=True, silent=True))
     cfg = deye_client.load_config("config.json")
     cfg["precios"] = precios
-    tmp = CONFIG_PATH + ".tmp"          # escritura atómica: nunca deja config.json a medias
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(cfg, fh, ensure_ascii=False, indent=2)
-    os.replace(tmp, CONFIG_PATH)
-    s = S()
-    s["cfg"] = cfg
-    s["compra"], s["exced"] = prices.build_models(cfg)
+    s = _save_cfg(cfg)
     return jsonify({"ok": True, "prices": _price_summary(s), "warnings": warns})
+
+
+@app.get("/api/ajustes")
+def get_ajustes():
+    return jsonify(ajmod.actuales(deye_client.load_config("config.json")))
+
+
+@app.post("/api/ajustes")
+def post_ajustes():
+    if not _solo_local():
+        return jsonify({"error": "los ajustes solo se pueden cambiar desde el propio PC"}), 403
+    aj, warns = ajmod.limpiar(request.get_json(force=True, silent=True))
+    cfg = ajmod.aplicar(deye_client.load_config("config.json"), aj)
+    s = _save_cfg(cfg)
+    return jsonify({"ok": True, "ajustes": ajmod.actuales(cfg), "prices": _price_summary(s), "warnings": warns})
+
+
+# ---------------- picos de potencia (resumen diario de la curva cada 5 min) ----------------
+_PICOS_LOCK = threading.Lock()
+
+
+def _pico_dia(intraday):
+    """Máximo de cada hora (kW) de compra de red y de consumo, y máximos del día de producción y vertido."""
+    imp, con = [None] * 24, [None] * 24
+    gen = exp = 0.0
+    n = 0
+    for r in intraday:
+        ts = r.get("timeStamp")
+        if not ts:
+            continue
+        h = dt.datetime.fromtimestamp(int(ts)).hour
+        wire = _num(r.get("wirePower"))
+        if wire is None:
+            wire = (_num(r.get("purchasePower")) or 0) - abs(_num(r.get("gridPower")) or 0)
+        c = (_num(r.get("consumptionPower")) or 0) / 1000.0
+        g = (_num(r.get("generationPower")) or 0) / 1000.0
+        compra, vert = max(0.0, wire) / 1000.0, max(0.0, -wire) / 1000.0
+        imp[h] = max(imp[h] or 0.0, compra)
+        con[h] = max(con[h] or 0.0, c)
+        gen, exp = max(gen, g), max(exp, vert)
+        n += 1
+    if not n:
+        return {"z": 1}
+    r2 = lambda v: None if v is None else round(v, 2)
+    return {"i": [r2(v) for v in imp], "c": [r2(v) for v in con], "g": round(gen, 2), "e": round(exp, 2)}
+
+
+def picos_actualizar(max_nuevos=20, dias_atras=366):
+    """Completa picos.json: hoy y ayer siempre; además, hasta max_nuevos días que falten (los más recientes primero)."""
+    with _PICOS_LOCK:
+        try:
+            with open(PICOS_PATH, encoding="utf-8") as fh:
+                st = json.load(fh)
+            dias = st.get("dias") if isinstance(st.get("dias"), dict) else {}
+        except (OSError, ValueError, AttributeError):
+            dias = {}
+        today = dt.date.today()
+        lo = (today - dt.timedelta(days=dias_atras)).isoformat()
+        dias = {d: v for d, v in dias.items() if d >= lo}         # solo el último año
+        nuevos = errores = 0
+        for k in range(dias_atras):
+            d = (today - dt.timedelta(days=k)).isoformat()
+            rec = dias.get(d)
+            if rec and not rec.get("p") and k > 1:
+                continue
+            if k > 1 and nuevos >= max_nuevos:
+                continue
+            try:
+                rec = _pico_dia(_hist(d, d, 1))
+            except Exception:
+                errores += 1
+                if errores >= 3:                 # Deye no responde: lo intentamos en la próxima actualización
+                    break
+                continue
+            if k == 0:
+                rec["p"] = 1                     # hoy aún está en curso
+            dias[d] = rec
+            nuevos += 1
+        out = {"v": 1, "dias": dict(sorted(dias.items()))}
+        tmp = PICOS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, separators=(",", ":"))
+        os.replace(tmp, PICOS_PATH)
+        return out
+
+
+@app.get("/api/picos")
+def get_picos():
+    try:
+        n = max(0, min(366, int(request.args.get("max", 20))))
+    except ValueError:
+        n = 20
+    out = picos_actualizar(n)
+    return jsonify({"dias": out["dias"], "hoy": dt.date.today().isoformat()})
 
 
 # ---------------- SPA ----------------

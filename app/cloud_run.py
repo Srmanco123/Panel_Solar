@@ -15,6 +15,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SITE = os.path.join(ROOT, "_site")
+CACHE = os.path.join(ROOT, ".estado")          # lo guarda/restaura actions/cache entre ejecuciones
+ESTADO = "estado.json"                         # estado cifrado (ajustes + picos) publicado junto al panel
 
 
 def main():
@@ -34,10 +36,46 @@ def main():
     def w(name, data):
         with open(os.path.join(HERE, name), "w", encoding="utf-8") as fh:
             fh.write(data)
-    w("config.json", json.dumps(cfg, ensure_ascii=False))
     w("clave-web.json", json.dumps({"usar_deye": True}))
     if content.get("salt"):
         w("clave-web.salt", content["salt"])
+
+    # ---- estado cifrado: ajustes guardados desde la web + picos de potencia del último año ----
+    import ajustes
+    import estado
+    import lock
+    u_web, p_web = lock.load_credentials(cfg)
+    key = estado.clave(u_web, p_web, lock._salt(u_web, p_web))    # la misma con la que se abre el panel
+    copias, red_ok = [], True
+    try:
+        with open(os.path.join(CACHE, ESTADO), encoding="utf-8") as fh:
+            copias.append(fh.read())
+    except OSError:
+        pass
+    base = estado.pages_base(os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("PAGES_URL", ""))
+    if base:
+        txt, red_ok = estado.descargar(base + ESTADO)
+        copias.append(txt)
+    st = estado.mas_reciente(copias, key)
+    if st is None:
+        if not red_ok and not any(copias):
+            sys.exit("ERROR: no se pudo leer el estado anterior (red); no se publica para no perder ajustes ni picos.")
+        st = {}
+    blob = os.environ.get("AJUSTES", "").strip()
+    if blob:
+        nuevo = estado.abrir_ajustes(blob, key)
+        if nuevo is None:
+            print("Ajustes recibidos pero no se pudieron abrir (¿contraseña cambiada?); se ignoran.")
+        else:
+            try:
+                limpio, avisos = ajustes.limpiar(nuevo["ajustes"])
+                st["ajustes"] = ajustes.mezclar(st.get("ajustes"), limpio)
+                print("OK  Ajustes nuevos guardados" + (f" ({len(avisos)} aviso/s)" if avisos else ""))
+            except ajustes.AjusteError as e:
+                print(f"Ajustes recibidos con un error ({e}); se ignoran.")
+    cfg = ajustes.aplicar(cfg, st.get("ajustes"))
+    w("config.json", json.dumps(cfg, ensure_ascii=False))
+    w("picos.json", json.dumps(st.get("picos") or {"v": 1, "dias": {}}))
 
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     env.pop("DEYE_EMAIL", None); env.pop("DEYE_PASSWORD", None)
@@ -57,6 +95,19 @@ def main():
         print(f"OK  {nombre}")
 
     os.makedirs(SITE, exist_ok=True)
+    try:
+        with open(os.path.join(HERE, "picos.json"), encoding="utf-8") as fh:
+            st["picos"] = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    sellado = estado.sellar(st, key)
+    for s in secretos:
+        if s in sellado:
+            sys.exit("ERROR: el estado cifrado contendría un dato en claro; no se publica.")
+    os.makedirs(CACHE, exist_ok=True)
+    for dest in (os.path.join(SITE, ESTADO), os.path.join(CACHE, ESTADO)):
+        with open(dest, "w", encoding="utf-8") as fh:
+            fh.write(sellado)
     with open(os.path.join(HERE, "snapshot-panel.html"), encoding="utf-8") as fh:
         html = fh.read()
     if "Acceso privado" not in html or "__SNAP__" in html:

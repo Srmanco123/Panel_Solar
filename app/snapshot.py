@@ -31,32 +31,36 @@ BTN = ('<button type="button" id="{id}" style="font:600 .8rem system-ui,sans-ser
        '{txt}</button>')
 
 # Lanza el workflow en GitHub, sigue su progreso y recarga al terminar (~2 min).
+# window.panelRun(inputs) lo usan el botón «Actualizar ahora» y «Guardar ajustes» (que manda los ajustes cifrados).
 DISPATCH_JS = r"""<script>(function(){
 var C=__CFG__,b=document.getElementById("snap-now"),m=document.getElementById("snap-msg");
 var H={"Authorization":"Bearer "+C.t,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
 var API="https://api.github.com/repos/"+C.r+"/actions";
-function say(t,bad){m.style.display="block";m.style.color=bad?"var(--bad,#c0392b)":"inherit";m.textContent=t;}
-function reset(){b.disabled=false;b.textContent="⚡ Actualizar ahora";}
 var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
-b.onclick=async function(){
-  b.disabled=true;b.textContent="Pidiendo…";
+window.panelRun=async function(extra,say){
+  say=say||function(){};
+  var inputs=Object.assign({},C.s?{solo:C.s}:{},extra||{});
   var t0=Date.now()-15000,run=null,start=Date.now();
-  try{
-    var r=await fetch(API+"/workflows/"+C.w+"/dispatches",{method:"POST",headers:H,body:JSON.stringify({ref:"main"})});
-    if(r.status!==204) throw new Error(r.status===401||r.status===403?"el permiso (token) ha caducado o no es válido":"GitHub respondió "+r.status);
-    while(Date.now()-start<8*60000){
-      await sleep(8000);
-      var j=await (await fetch(API+"/workflows/"+C.w+"/runs?event=workflow_dispatch&per_page=5",{headers:H,cache:"no-store"})).json();
-      run=(j.workflow_runs||[]).filter(function(x){return Date.parse(x.created_at)>=t0;}).pop()||run;
-      var s=Math.round((Date.now()-start)/1000);
-      if(!run){say("Esperando a que GitHub arranque… ("+s+" s)");continue;}
-      if(run.status!=="completed"){b.textContent="Actualizando…";say((run.status==="queued"?"En cola":"Descargando datos de Deye y regenerando el panel")+"… ("+s+" s, suele tardar 1–2 min)");continue;}
-      if(run.conclusion!=="success") throw new Error("la actualización falló en GitHub ("+run.conclusion+")");
-      say("¡Listo! Cargando los datos nuevos…");await sleep(4000);
-      location.replace(location.pathname+"?t="+Date.now());return;
-    }
-    throw new Error("está tardando demasiado; prueba «Recargar» en unos minutos");
-  }catch(e){say("No se pudo actualizar: "+e.message,true);reset();}
+  var r=await fetch(API+"/workflows/"+C.w+"/dispatches",{method:"POST",headers:H,body:JSON.stringify(Object.keys(inputs).length?{ref:"main",inputs:inputs}:{ref:"main"})});
+  if(r.status!==204) throw new Error(r.status===401||r.status===403?"el permiso (token) ha caducado o no es válido":r.status===422?"falta actualizar el workflow en GitHub (no admite estos datos)":"GitHub respondió "+r.status);
+  while(Date.now()-start<8*60000){
+    await sleep(8000);
+    var j=await (await fetch(API+"/workflows/"+C.w+"/runs?event=workflow_dispatch&per_page=5",{headers:H,cache:"no-store"})).json();
+    run=(j.workflow_runs||[]).filter(function(x){return Date.parse(x.created_at)>=t0;}).pop()||run;
+    var s=Math.round((Date.now()-start)/1000);
+    if(!run){say("Esperando a que GitHub arranque… ("+s+" s)");continue;}
+    if(run.status!=="completed"){say((run.status==="queued"?"En cola":"Descargando datos de Deye y regenerando el panel")+"… ("+s+" s, suele tardar 1–3 min)");continue;}
+    if(run.conclusion!=="success") throw new Error("la actualización falló en GitHub ("+run.conclusion+")");
+    say("¡Listo! Cargando los datos nuevos…");await sleep(4000);
+    location.replace(location.pathname+"?t="+Date.now());return;
+  }
+  throw new Error("está tardando demasiado; prueba «Recargar» en unos minutos");
+};
+function say(t,bad){m.style.display="block";m.style.color=bad?"var(--bad,#c0392b)":"inherit";m.textContent=t;}
+if(b)b.onclick=async function(){
+  b.disabled=true;b.textContent="Actualizando…";
+  try{await window.panelRun(null,say);}
+  catch(e){say("No se pudo actualizar: "+e.message,true);b.disabled=false;b.textContent="⚡ Actualizar ahora";}
 };})();</script>"""
 
 
@@ -95,6 +99,9 @@ def build():
         "forecast": jget("/api/forecast?days=7"),
         "model": model,
         "prices": jget("/api/prices"),
+        "ajustes": jget("/api/ajustes"),
+        # picos de potencia: completa hasta 25 días que falten por ejecución (sin gastar mucha cuota de Deye)
+        "picos": jget("/api/picos?max=25"),
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "dayList": sorted(days.keys()),
     }
@@ -109,14 +116,20 @@ def build():
     # «Actualizar ahora»: solo en la web cifrada y si GitHub Actions nos pasa un token que únicamente puede
     # lanzar la actualización de este repo (va dentro del panel cifrado: solo lo tiene quien entra con la clave)
     tok, repo = os.environ.get("PANEL_DISPATCH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
-    dispatch = {"t": tok, "r": repo, "w": "actualizar.yml"} if ("--web" in sys.argv and tok and repo) else None
+    # --web: candado propio (Panel_Solar). --boton: solo inyecta el boton+token, sin candar aqui
+    # (lo cifra despues lock_multi en la app compartida). El token queda dentro del cifrado.
+    dispatch = {"t": tok, "r": repo, "w": "actualizar.yml"} if (("--web" in sys.argv or "--boton" in sys.argv) and tok and repo) else None
+    # En la app compartida, cada boton actualiza SOLO a su persona (route_id, no el email: es un hash,
+    # no un dato privado). Panel_Solar no pone PANEL_DISPATCH_SOLO -> C.s ausente -> actualiza todo igual.
+    if dispatch and os.environ.get("PANEL_DISPATCH_SOLO", ""):
+        dispatch["s"] = os.environ["PANEL_DISPATCH_SOLO"]
     dias =", ".join(f"{d[8:10]}/{d[5:7]}" for d in data["dayList"]) or "—"
     gen_iso = dt.datetime.now().astimezone().isoformat(timespec="seconds")
     banner = ('<div style="background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:10px;'
               'padding:8px 12px;margin:8px 0;font:500 .78rem system-ui,sans-serif;display:flex;gap:10px;'
               'align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px">Instantánea · datos del '
               + data["generated"] + ' <b id="snap-age" data-gen="' + gen_iso + '"></b> · se actualiza sola cada hora durante el día · '
-              'curva intradía: ' + dias + '. Los precios se cambian en la app del PC.</span>'
+              'curva intradía: ' + dias + '.' + (' Los ajustes se guardan desde la pestaña Ajustes.' if dispatch else ' Los ajustes se cambian en la app del PC.') + '</span>'
               + BTN.format(id="snap-reload", txt="↻ Recargar")
               + (BTN.format(id="snap-now", txt="⚡ Actualizar ahora") if dispatch else "")
               + '<span id="snap-msg" style="flex-basis:100%;display:none"></span></div>'

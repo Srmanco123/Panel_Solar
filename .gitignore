@@ -8,3 +8,6 @@ app/models/
 app/snapshot-panel.html
 app/__pycache__/
 _site/
+app/picos.json
+app/picos.json.tmp
+.estado/

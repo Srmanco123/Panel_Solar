@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "7 5-22 * * *"      # cada hora, ~06:07-23:07 (hora de invierno en España)
   workflow_dispatch:             # botón «Run workflow» para lanzarlo a mano
+    inputs:
+      ajustes:
+        description: "Ajustes cifrados que manda la web al pulsar «Guardar ajustes» (vacío = ninguno)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -28,12 +33,19 @@ jobs:
           cache: pip
           cache-dependency-path: app/requirements.txt
       - run: pip install -q -r app/requirements.txt
+      - name: Recuperar estado cifrado (ajustes + picos)
+        uses: actions/cache@v4
+        with:
+          path: .estado
+          key: estado-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: estado-
       - name: Generar panel cifrado
         run: python app/cloud_run.py
         env:
           DEYE_EMAIL: ${{ secrets.DEYE_EMAIL }}
           DEYE_PASSWORD: ${{ secrets.DEYE_PASSWORD }}
           PANEL_DISPATCH_TOKEN: ${{ secrets.PANEL_DISPATCH_TOKEN }}   # opcional: botón «Actualizar ahora»
+          AJUSTES: ${{ github.event.inputs.ajustes }}                 # ajustes cifrados desde la web
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
