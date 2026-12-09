@@ -139,16 +139,10 @@ header{background:linear-gradient(120deg,color-mix(in oklch,var(--fg),transparen
 /* 70 rejilla: KPIs y € en 2 (móvil) / 4 (≥560px); el explorador queda auto-fit */
 #kpis,#d-econ,#m-econ,#y-econ{grid-template-columns:repeat(2,1fr)}
 @media(min-width:560px){#kpis,#d-econ,#m-econ,#y-econ{grid-template-columns:repeat(4,1fr)}}
-/* 20 cabecera que se compacta al bajar + pestañas pegajosas */
-header{position:sticky;top:0;z-index:15;transition:padding .25s var(--bounce)}
+/* 20 pestañas pegajosas (la cabecera se desplaza con la página: sin cambios de tamaño que hagan saltar el scroll) */
 header h1{padding-right:98px}
-header.compact{padding-top:10px;padding-bottom:10px;background:color-mix(in srgb,var(--bg) 86%,transparent)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--e1)}
-header.compact #sub{display:none}
-header.compact #hero-cv{opacity:0}
-header.compact h1{font-size:1.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header.compact #ui-theme{top:9px}
-#tabs{position:sticky;top:52px;z-index:14;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-@media(prefers-reduced-motion:reduce){header{transition:none}}
+#tabs{position:sticky;top:0;z-index:14;background:var(--bg);padding-top:env(safe-area-inset-top,0px);box-shadow:0 1px 0 var(--line)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* 46 acordeón ¿cómo se calcula? */
 .ui-faq summary{cursor:pointer;font-weight:600;padding:9px 0;border-top:1px solid var(--line);list-style:none;display:flex;gap:8px;align-items:center;font-size:.9rem}
 .ui-faq summary::-webkit-details-marker{display:none}
@@ -260,7 +254,7 @@ header.compact #ui-theme{top:9px}
       <button type="button" data-n="7">7 días</button><button type="button" data-n="30">30 días</button><button type="button" data-n="90">90 días</button><button type="button" data-n="365">1 año</button></div></div>
     <div class="kpis" id="pk-kpis" style="margin-top:10px"></div>
     <div id="pk-verdict" class="note" style="margin:10px 0"></div>
-    <table id="pk-tbl"><thead><tr><th>Periodo</th><th>Contratada</th><th>Pico compra red</th><th>Recomendada</th><th>Pico consumo casa</th><th>Horas &gt;80 %</th><th>Horas &gt;100 %</th></tr></thead><tbody></tbody></table>
+    <div style="overflow-x:auto"><table id="pk-tbl"><thead><tr><th>Periodo</th><th>Contratada</th><th>Pico compra red</th><th>Recomendada</th><th>Pico consumo casa</th><th>Horas &gt;80 %</th><th>Horas &gt;100 %</th></tr></thead><tbody></tbody></table></div>
     <div class="muted" style="font-size:.78rem;margin-top:6px">Recomendada = pico de compra a la red + 15 % de margen (Deye da medias de 5 min y un arranque corto puede ser mayor). P1 = lunes a viernes de 8 a 24 h · P2 = de 0 a 8 h y fines de semana. Los festivos cuentan como laborables. Horas &gt;80 % / &gt;100 % = horas en que la compra a la red pasó de ese porcentaje de lo contratado.</div>
     <h2 style="margin-top:16px">¿A qué horas consumes más? <span class="chip">media del pico de cada hora, kW</span></h2>
     <div style="overflow-x:auto"><table id="pk-heat" class="pkheat"></table></div>
@@ -272,7 +266,7 @@ header.compact #ui-theme{top:9px}
 <!-- PANELES 3D -->
 <section id="t-viz3d" class="hide">
   <div class="card"><h2>Orientación de tus paneles</h2>
-    <div id="viewer3d" style="position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:linear-gradient(#bcd6f2,var(--surface2));touch-action:none;cursor:grab">
+    <div id="viewer3d" style="position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:linear-gradient(#bcd6f2,var(--surface2));touch-action:pan-y;cursor:grab">
       <canvas id="gl3d" style="display:block;width:100%;height:300px"></canvas>
       <span style="position:absolute;left:10px;bottom:8px;font-size:.7rem;color:var(--muted);background:var(--surface);opacity:.82;border-radius:6px;padding:2px 7px;pointer-events:none">Arrastra para girar</span>
     </div>
@@ -651,7 +645,7 @@ function v3draw(){var ctx=V3.ctx;if(!ctx)return;ctx.clearRect(0,0,V3.cvW,V3.cvH)
   var rg=ctx.createRadialGradient(sproj[0],sproj[1],1,sproj[0],sproj[1],18);rg.addColorStop(0,'#ffe08a');rg.addColorStop(1,'rgba(255,211,77,0)');
   ctx.fillStyle=rg;ctx.beginPath();ctx.arc(sproj[0],sproj[1],18,0,7);ctx.fill();
   ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.arc(sproj[0],sproj[1],7,0,7);ctx.fill();}
-function v3resize(){if(!V3.ctx)return;var vw=$('#viewer3d').clientWidth||320;V3.cvW=vw;var cv=$('#gl3d'),dpr=Math.min(2,window.devicePixelRatio||1);cv.width=V3.cvW*dpr;cv.height=V3.cvH*dpr;cv.style.height=V3.cvH+'px';V3.ctx.setTransform(dpr,0,0,dpr,0,0);v3draw();}
+function v3resize(){if(!V3.ctx)return;var vw=$('#viewer3d').clientWidth||320;if(vw===V3.cvW&&V3.sized)return;V3.sized=1;V3.cvW=vw;var cv=$('#gl3d'),dpr=Math.min(2,window.devicePixelRatio||1);cv.width=V3.cvW*dpr;cv.height=V3.cvH*dpr;cv.style.height=V3.cvH+'px';V3.ctx.setTransform(dpr,0,0,dpr,0,0);v3draw();}
 function v3loop(t){V3.sunP=(t/9000)%1;v3draw();if(V3.rafOn)requestAnimationFrame(v3loop);}
 function v3aziLabel(a){if(a===0)return'Sur';if(a===90)return'Oeste';if(a===-90)return'Este';return (a<0?'Sureste ':'Suroeste ')+(a>0?'+':'')+a+'°';}
 function v3info(){var tot=V3.rows.reduce(function(s,r){return s+(+r.cols||0);},0);
@@ -700,7 +694,7 @@ function initViz3d(){var cv=$('#gl3d');if(!cv)return;V3.ctx=cv.getContext('2d');
   var vw=$('#viewer3d'),drag=false,px=0;
   vw.addEventListener('pointerdown',ev=>{drag=true;px=ev.clientX;try{vw.setPointerCapture(ev.pointerId)}catch(e){}});
   vw.addEventListener('pointermove',ev=>{if(!drag)return;V3.camAz+=(ev.clientX-px)*0.012;px=ev.clientX;if(!V3.rafOn)v3draw();});
-  vw.addEventListener('pointerup',()=>{drag=false;});window.addEventListener('resize',v3resize);V3.ready=true;}
+  vw.addEventListener('pointerup',()=>{drag=false;});vw.addEventListener('pointercancel',()=>{drag=false;});window.addEventListener('resize',v3resize);V3.ready=true;}
 function v3start(){if(matchMedia('(prefers-reduced-motion:reduce)').matches){v3draw();return;}if(!V3.rafOn){V3.rafOn=true;requestAnimationFrame(v3loop);}}
 function v3stop(){V3.rafOn=false;}   // no gastar batería animando una pestaña que no se ve
 function loadViz3d(){if(!V3.ready)initViz3d();else{v3resize();v3start();}}
@@ -896,14 +890,20 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
   const header=document.querySelector("header");
   if(header){
     const cv=document.createElement("canvas");cv.id="hero-cv";header.prepend(cv);
-    const ctx=cv.getContext("2d");let W=0,H=0,ps=[];
+    const ctx=cv.getContext("2d");let W=0,H=0,ps=[],vis=true,raf=0,cc="#f5a623",n=0;
     const col=()=>getComputedStyle(R).getPropertyValue("--gen").trim()||"#f5a623";
-    const size=()=>{W=cv.width=header.offsetWidth;H=cv.height=header.offsetHeight;
+    const size=()=>{if(header.offsetWidth===W&&W)return;      // en iPhone «resize» salta al esconderse la barra: solo si cambia el ancho
+      W=cv.width=header.offsetWidth;H=cv.height=header.offsetHeight;
       ps=Array.from({length:Math.max(14,Math.min(48,W/22|0))},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.4,v:Math.random()*.35+.08}));};
     size();window.addEventListener("resize",size);
-    const f=()=>{ctx.clearRect(0,0,W,H);if(!reduce()){ctx.fillStyle=col();ctx.globalAlpha=.35;
-      ps.forEach(p=>{p.y-=p.v;if(p.y<-2){p.y=H+2;p.x=Math.random()*W;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});}
-      requestAnimationFrame(f);};f();
+    const f=()=>{raf=0;if(!vis||document.hidden||reduce()){ctx.clearRect(0,0,W,H);return;}
+      if(!(n++%90))cc=col();
+      ctx.clearRect(0,0,W,H);ctx.fillStyle=cc;ctx.globalAlpha=.35;
+      ps.forEach(p=>{p.y-=p.v;if(p.y<-2){p.y=H+2;p.x=Math.random()*W;}ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});
+      raf=requestAnimationFrame(f);};
+    const go=()=>{if(!raf&&vis&&!document.hidden)raf=requestAnimationFrame(f);};
+    if(window.IntersectionObserver)new IntersectionObserver(es=>{vis=es[0].isIntersecting;go();}).observe(header);
+    document.addEventListener("visibilitychange",go);go();
   }
 })();
 </script>
@@ -971,12 +971,6 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>show(b.datase
       try{Chart.defaults.color=getComputedStyle(R).getPropertyValue("--muted").trim();Chart.defaults.borderColor=getComputedStyle(R).getPropertyValue("--line").trim();}catch(e){}
       lab();const act=document.querySelector("#tabs button[aria-selected=true]");if(act&&window.show)show(act.dataset.tab);}
     btn.onclick=()=>setTheme(cur()==="dark"?"light":"dark");lab();})();
-  /* 20 cabecera que se compacta al bajar (centinela, sin saltos) */
-  (function(){const hdr=document.querySelector("header"),tabs=document.getElementById("tabs");if(!hdr||!tabs)return;
-    const sen=document.createElement("div");sen.style.cssText="height:1px;margin:0;padding:0";
-    const wrap=document.querySelector(".wrap")||document.body;wrap.insertBefore(sen,wrap.firstChild);
-    new IntersectionObserver(es=>{const on=!es[0].isIntersecting;hdr.classList.toggle("compact",on);
-      if(on)tabs.style.top=hdr.offsetHeight+"px";},{threshold:0}).observe(sen);})();
   /* 46 acordeón ¿cómo se calcula? (en Modelo, sin cifras fijas) */
   (function(){const tm=document.getElementById("t-modelo");if(!tm||tm.dataset.faq)return;tm.dataset.faq=1;
     const card=document.createElement("div");card.className="card ui-faq";
