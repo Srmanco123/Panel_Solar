@@ -91,6 +91,7 @@ def curvas_actualizar(months, today, max_nuevos):
         return {"meses": sorted(k for k, v in idx.items() if v.get("n"))}
     mes_actual = today.isoformat()[:7]
     nuevos = fallos = 0
+    motivo = ultimo_fallo = ""
     cur = dt.date.fromisoformat(ayer)
     lo = dt.date.fromisoformat(primero)
     porm = {}
@@ -113,10 +114,22 @@ def curvas_actualizar(months, today, max_nuevos):
                 continue
             if nuevos:
                 time.sleep(0.3)               # sin prisas: Deye corta si se le piden muchos días seguidos
-            dd = jget(f"/api/day?date={d}")
+            r = c.get(f"/api/day?date={d}")
+            dd = r.get_json(silent=True) if r.status_code == 200 else None
             nuevos += 1
             if dd is None:
                 fallos += 1
+                if not motivo:
+                    import re as _re
+                    try:
+                        with server.app.app_context():
+                            server._hist(d, d, 1)
+                        txt = str((r.get_json(silent=True) or {}).get("error") or r.status_code)
+                    except Exception as e:           # el mensaje real de Deye (código y texto)
+                        txt = f"{type(e).__name__}: {e}"
+                    txt = _re.sub(r"https?://\S+", "<url>", txt)
+                    motivo = f"{d}: " + _re.sub(r"-?\d{1,3}\.\d{3,}", "<num>", txt)[:150]
+                ultimo_fallo = d
                 continue                      # Deye no respondió: se reintenta en la próxima
             mes[d] = dd if dd.get("series") else {"date": d, "series": [], "totals": {}, "price_curve": [], "missing": True}
             cambio = True
@@ -127,7 +140,8 @@ def curvas_actualizar(months, today, max_nuevos):
     with open(ip, "w", encoding="utf-8") as fh:
         json.dump(idx, fh)
     total = sum(v.get("n", 0) for v in idx.values())
-    print(f"INFO curvas: desde {primero} · {total} días guardados · {nuevos - fallos} nuevos · {fallos} sin respuesta de Deye")
+    print(f"INFO curvas: desde {primero} · {total} días guardados · {nuevos - fallos} nuevos · {fallos} sin respuesta de Deye"
+          + (f" (de {ultimo_fallo} a {motivo[:10]}; motivo: {motivo[12:]})" if fallos else ""))
     return {"meses": sorted(k for k, v in idx.items() if v.get("n")), "primero": primero}
 
 
