@@ -113,6 +113,10 @@ def main():
     st["curvas"] = estado.curvas_publicar(os.path.join(HERE, "curvas"), meses_completos, key,
                                           [os.path.join(SITE, "c"), os.path.join(CACHE, "c")])
     shutil.rmtree(os.path.join(HERE, "curvas"), ignore_errors=True)
+    cv = st.get("curvas") or {}
+    pk = (st.get("picos") or {}).get("dias") or {}
+    print(f"Datos guardados: curvas de {sum(v.get('n', 0) for v in cv.values())} días en {len(cv)} meses "
+          f"({sum(1 for v in cv.values() if v.get('full'))} completos) · picos de {sum(1 for v in pk.values() if 'i' in v)} días")
     sellado = estado.sellar(st, key)
     for s in secretos:
         if s in sellado:
