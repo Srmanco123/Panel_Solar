@@ -104,13 +104,25 @@ class DeyeClient:
     # ---------- utilidades de red ----------
     def _post(self, path: str, body: dict):
         url = f"{self.base}{path}"
-        r = self.session.post(url, json=body, headers=self._auth_header(), timeout=60)
-        if r.status_code == 401:
-            # token caducado: reintenta una vez
-            self.authenticate(force=True)
-            r = self.session.post(url, json=body, headers=self._auth_header(), timeout=60)
-        self._raise_for_api(r, path)
-        return r.json()
+        espera = 2
+        for intento in range(4):
+            try:
+                r = self.session.post(url, json=body, headers=self._auth_header(), timeout=60)
+                if r.status_code == 401:
+                    # token caducado: reintenta una vez
+                    self.authenticate(force=True)
+                    r = self.session.post(url, json=body, headers=self._auth_header(), timeout=60)
+                self._raise_for_api(r, path)
+                return r.json()
+            except (DeyeError, requests.RequestException) as e:
+                # demasiadas peticiones seguidas, fallo del servidor o de red: esperar y reintentar
+                txt = str(e).lower()
+                pasajero = (isinstance(e, requests.RequestException) or "http 429" in txt or "http 5" in txt
+                            or "frequen" in txt or "limit" in txt or "busy" in txt or "timeout" in txt)
+                if not pasajero or intento == 3:
+                    raise
+                time.sleep(espera)
+                espera *= 2
 
     def _get(self, path: str):
         url = f"{self.base}{path}"

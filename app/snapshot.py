@@ -6,6 +6,7 @@ window.__SNAP__; la propia web detecta esa variable y lee de ahí en vez de llam
 Lo que se publica NO lleva: credenciales, id de planta, nombre/dirección ni coordenadas exactas.
 """
 import json
+import time
 import os
 import sys
 import datetime as dt
@@ -89,7 +90,7 @@ def curvas_actualizar(months, today, max_nuevos):
     if not primero or primero > ayer:
         return {"meses": sorted(k for k, v in idx.items() if v.get("n"))}
     mes_actual = today.isoformat()[:7]
-    nuevos = 0
+    nuevos = fallos = 0
     cur = dt.date.fromisoformat(ayer)
     lo = dt.date.fromisoformat(primero)
     porm = {}
@@ -110,9 +111,12 @@ def curvas_actualizar(months, today, max_nuevos):
         for d in porm[ym]:
             if d in mes or nuevos >= max_nuevos:
                 continue
+            if nuevos:
+                time.sleep(0.3)               # sin prisas: Deye corta si se le piden muchos días seguidos
             dd = jget(f"/api/day?date={d}")
             nuevos += 1
             if dd is None:
+                fallos += 1
                 continue                      # Deye no respondió: se reintenta en la próxima
             mes[d] = dd if dd.get("series") else {"date": d, "series": [], "totals": {}, "price_curve": [], "missing": True}
             cambio = True
@@ -122,8 +126,49 @@ def curvas_actualizar(months, today, max_nuevos):
         idx[ym] = {"n": len(mes), "full": ym < mes_actual and all(d in mes for d in porm[ym])}
     with open(ip, "w", encoding="utf-8") as fh:
         json.dump(idx, fh)
-    print(f"curvas: {nuevos} día(s) nuevos; meses {sorted(idx)}")
-    return {"meses": sorted(k for k, v in idx.items() if v.get("n"))}
+    total = sum(v.get("n", 0) for v in idx.values())
+    print(f"INFO curvas: desde {primero} · {total} días guardados · {nuevos - fallos} nuevos · {fallos} sin respuesta de Deye")
+    return {"meses": sorted(k for k, v in idx.items() if v.get("n")), "primero": primero}
+
+
+def picos_desde_curvas():
+    """Los picos por hora salen de las curvas ya descargadas: no hace falta volver a pedírselas a Deye."""
+    pp = os.path.join(HERE, "picos.json")
+    try:
+        with open(pp, encoding="utf-8") as fh:
+            st = json.load(fh)
+        dias = st.get("dias") if isinstance(st.get("dias"), dict) else {}
+    except (OSError, ValueError, AttributeError):
+        dias = {}
+    hoy = dt.date.today().isoformat()
+    lo = (dt.date.today() - dt.timedelta(days=366)).isoformat()
+    n = 0
+    for fn in sorted(os.listdir(CURVAS)) if os.path.isdir(CURVAS) else []:
+        if fn.startswith("_") or not fn.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(CURVAS, fn), encoding="utf-8") as fh:
+                mes = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        for d, dd in mes.items():
+            if d >= hoy or d < lo or (d in dias and not dias[d].get("p")):
+                continue
+            imp, con = [None] * 24, [None] * 24
+            gen = exp = 0.0
+            for r in (dd.get("series") or []):
+                h = min(23, max(0, int(r.get("t") or 0)))
+                imp[h] = max(imp[h] or 0.0, r.get("purchase") or 0.0)
+                con[h] = max(con[h] or 0.0, r.get("cons") or 0.0)
+                gen, exp = max(gen, r.get("gen") or 0.0), max(exp, r.get("export") or 0.0)
+            r2 = lambda v: None if v is None else round(v, 2)
+            dias[d] = ({"i": [r2(v) for v in imp], "c": [r2(v) for v in con], "g": round(gen, 2), "e": round(exp, 2)}
+                       if dd.get("series") else {"z": 1})
+            n += 1
+    if n:
+        with open(pp + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "dias": dict(sorted(dias.items()))}, fh, separators=(",", ":"))
+        os.replace(pp + ".tmp", pp)
 
 
 def build():
@@ -161,6 +206,8 @@ def build():
         if dd and dd.get("series"):
             days[d] = dd
     curvas = curvas_actualizar(months, today, int(os.environ.get("CURVAS_MAX", "90")))
+    picos_desde_curvas()
+    desde = curvas.pop("primero", None) or ""
     model = jget("/api/model")
     if model:
         model.pop("lat", None)
@@ -176,7 +223,7 @@ def build():
         "prices": jget("/api/prices"),
         "ajustes": jget("/api/ajustes"),
         # picos de potencia: los días que falten, al mismo ritmo que las curvas (Deye ya está en caché)
-        "picos": jget(f"/api/picos?max={int(os.environ.get('CURVAS_MAX', '90'))}"),
+        "picos": jget(f"/api/picos?max={int(os.environ.get('CURVAS_MAX', '90'))}&desde={desde}"),
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "dayList": sorted(days.keys()),
     }

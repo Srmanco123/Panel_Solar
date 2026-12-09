@@ -103,6 +103,9 @@ def main():
             ult = re.sub(r"-?\d{1,3}\.\d{3,}", "<num>", ult)         # y cualquier coordenada suelta
             sys.exit(f"ERROR en «{nombre}»: {ult}")
         print(f"OK  {nombre}")
+        for ln in r.stdout.splitlines():             # solo recuentos y fechas, nunca datos sensibles
+            if ln.startswith("INFO curvas:") and not any(x and x in ln for x in secretos):
+                print("   " + ln[5:])
 
     os.makedirs(SITE, exist_ok=True)
     try:

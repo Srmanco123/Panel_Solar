@@ -706,7 +706,7 @@ def _pico_dia(intraday):
     return {"i": [r2(v) for v in imp], "c": [r2(v) for v in con], "g": round(gen, 2), "e": round(exp, 2)}
 
 
-def picos_actualizar(max_nuevos=20, dias_atras=366):
+def picos_actualizar(max_nuevos=20, dias_atras=366, desde=""):
     """Completa picos.json: hoy y ayer siempre; además, hasta max_nuevos días que falten (los más recientes primero)."""
     with _PICOS_LOCK:
         try:
@@ -721,6 +721,8 @@ def picos_actualizar(max_nuevos=20, dias_atras=366):
         nuevos = errores = 0
         for k in range(dias_atras):
             d = (today - dt.timedelta(days=k)).isoformat()
+            if desde and d < desde:
+                break                            # antes de la instalación no hay nada que pedir
             rec = dias.get(d)
             if rec and not rec.get("p") and k > 1:
                 continue
@@ -730,9 +732,10 @@ def picos_actualizar(max_nuevos=20, dias_atras=366):
                 rec = _pico_dia(_hist(d, d, 1))
             except Exception:
                 errores += 1
-                if errores >= 3:                 # Deye no responde: lo intentamos en la próxima actualización
+                if errores >= 5:                 # Deye no responde: lo intentamos en la próxima actualización
                     break
                 continue
+            errores = 0
             if k == 0:
                 rec["p"] = 1                     # hoy aún está en curso
             dias[d] = rec
@@ -751,7 +754,8 @@ def get_picos():
         n = max(0, min(366, int(request.args.get("max", 20))))
     except ValueError:
         n = 20
-    out = picos_actualizar(n)
+    desde = request.args.get("desde", "")
+    out = picos_actualizar(n, desde=desde if re.fullmatch(r"\d{4}-\d{2}-\d{2}", desde) else "")
     return jsonify({"dias": out["dias"], "hoy": dt.date.today().isoformat()})
 
 
